@@ -173,13 +173,55 @@ def test_after_a_fallback_the_earlier_record_stays_and_no_later_pair_runs():
     assert [(r["model"], r["outcome"], r["error"]) for r in records] == [(FIRST, "error", "ProviderError: outage")]
 
 
-def test_a_hand_off_given_a_harness_raises_the_same():
+# --- a hand-off given a harness (the Tests line's `from .call_pair and a hand-off`, row PAIRTOK3) ---------------------
+
+def handed_off(run):
     ex, monitor, ids = delegated_executor()
-    calls = []
     with pytest.raises(ValueError) as caught:
-        ex.call_delegated(decide(), BRIEF, harness=giving(calls, root_output_tokens=CEILING + 1))
-    assert str(caught.value) == over(FIRST, "root_output_tokens", CEILING + 1)
-    assert monitor.records == [] and calls == [FIRST] and ids == [0]
+        ex.call_delegated(decide(), BRIEF, harness=run)
+    assert type(caught.value) is ValueError and caught.value.__cause__ is None
+    return str(caught.value), monitor.records, ids
+
+
+@pytest.mark.parametrize("key", KEYS)
+def test_a_hand_off_given_a_harness_takes_and_writes_a_side_at_2_53_beside_a_zero_of_its_kind(key):
+    ex, monitor, ids = delegated_executor()
+    result = ex.call_delegated(decide(), BRIEF, harness=giving(**{key: CEILING, KIND[key]: 0}))
+    [record] = monitor.records
+    assert (result.model, record[key], type(record[key]), ids) == (FIRST, CEILING, int, [0])
+    kind = "input_tokens" if "input" in key else "output_tokens"
+    assert record[kind] == CEILING and record["tags"]["delegated"] == "true"
+    assert [row["model"] for row in audited_results(monitor.records, {"call-0": True})] == [FIRST]
+
+
+@pytest.mark.parametrize("key", KEYS)
+@pytest.mark.parametrize("value", [*OVER, VAST], ids=["2**53+1", "2**60", "10**309", "10**5000"])
+def test_a_hand_off_given_a_harness_refuses_a_side_above_2_53_in_the_same_words_with_no_record(key, value):
+    # named test_a_hand_off_given_a_harness_raises_the_same until row PAIRTOK3 (review iter-1186 should-fix 2), which
+    # checked root_output_tokens at 2**53 + 1 alone
+    calls = []
+    message, records, ids = handed_off(giving(calls, **{key: value, KIND[key]: 0}))
+    if value is VAST:  # its repr raises, so it is shown by its type, as from .call_pair
+        assert message == (f"harness of pair {FIRST!r}: {key} must be at most 2**53, got a value of type int whose "
+                           "repr raised")
+    else:
+        assert message == over(FIRST, key, value)
+    assert records == [] and calls == [FIRST] and ids == [0]
+
+
+@pytest.mark.parametrize("root, leaf, name, kind", [
+    ("root_input_tokens", "leaf_input_tokens", SUM_IN, "input_tokens"),
+    ("root_output_tokens", "leaf_output_tokens", SUM_OUT, "output_tokens")])
+def test_a_hand_off_given_a_harness_holds_each_kind_s_sum_to_the_ceiling(root, leaf, name, kind):
+    ex, monitor, ids = delegated_executor()
+    ex.call_delegated(decide(), BRIEF, harness=giving(**{root: 2 ** 52, leaf: 2 ** 52}))
+    [record] = monitor.records
+    assert record[kind] == CEILING and len(audited_results(monitor.records, {"call-0": True})) == 1
+    for counts, total in (({root: 2 ** 52, leaf: 2 ** 52 + 1}, CEILING + 1), ({root: CEILING, leaf: 1}, CEILING + 1),
+                          ({root: CEILING, leaf: CEILING}, 2 ** 54)):
+        calls = []
+        message, records, ids = handed_off(giving(calls, **counts))
+        assert message == over(FIRST, name, total) and records == [] and calls == [FIRST] and ids == [0]
 
 
 def test_under_a_warn_budget_nothing_is_spent_or_held():
@@ -237,6 +279,8 @@ def test_design_7_holds_the_v1_1186_block_after_v1_1185s():
         assert not_in.count(words) == 1, words  # from v1.1187 (row PAIRTOK2)
     assert "v1.678's message, `_SIDE_TOTALS`, `CallResult` and `model_routing.__all__` are unchanged" in major
     assert "the order: v1.678's check first, the four in `_SIDE_TOTALS` order, then the two sums" in tests
+    assert tests.count("refused in this block's words with no record of that attempt, from `.call_pair` and a hand-off "
+                       "given a `harness`; ") == 1  # from row PAIRTOK3, whose hand-off tests above check each case
     assert _no_dash("\n".join(block)) and all(len(x.encode("utf-8")) <= 6000 for x in block)
 
 
