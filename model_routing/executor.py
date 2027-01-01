@@ -574,20 +574,19 @@ class Executor:
         on each pair of the route in turn, as ``.call`` runs a model, with one record per attempt
         holding the four side token counts the harness returned (DESIGN 7 and 8.1 v1.678).
 
-        With a ``ledger`` each pair holds its list-price estimate before its harness call and
-        settles its side cost after, so warn, refuse, downgrade and strict budgets meet it as they
-        meet ``.call``, with budget records and ``budget_moves`` (DESIGN 7 v1.681). Raises
-        ``ValueError`` for a ``harness`` that is not callable, before ``select_pair``; for two pairs
-        with one ID; and for a return value that is not a mapping of a ``str`` ``text`` and the four
-        counts, each an int >= 0 that is not a bool. Under a ``rate_limiter`` each pair reserves its root and then
-        its leaf, each at that side's input and output tokens in the hold's estimate, batch when the task is
-        ``batchable``, before its hold and its harness call, a refused side moving the call to the next pair and
-        the last pair tried refused raising :class:`RateLimited` (DESIGN 7 v1.799). From v1.816 both sides reserve
-        in one :meth:`RateLimiter.reserve_all`, so a refused pair counts nothing in either window (DESIGN 7 v1.816).
-        From v1.818, with ``harness_reserves=True``, the harness is called as ``harness(root, leaf, messages,
-        reserve)`` and ``reserve(side, tokens)`` reserves each side call it makes, a refusal raised into it as
-        :class:`RateLimited` and one it lets out ending its pair ``error``, and the pair makes no reservation of its
-        own (DESIGN 7 v1.818).
+        With a ``ledger`` each pair holds its list-price estimate before its harness call and settles its side cost
+        after, so warn, refuse, downgrade and strict budgets meet it as they meet ``.call``, with budget records and
+        ``budget_moves`` (DESIGN 7 v1.681). Raises ``ValueError`` for a ``harness`` that is not callable, before
+        ``select_pair``; for two pairs with one ID; and for a return value that is not a mapping of a ``str`` ``text``
+        and the four counts, each an int >= 0 that is not a bool, or one that is, from v1.1186, above ``2**53``, alone
+        or as a kind's root plus leaf sum (DESIGN 7 v1.1186). Under a ``rate_limiter`` each pair reserves its root and
+        then its leaf, each at that side's input and output tokens in the hold's estimate, batch when the task is
+        ``batchable``, before its hold and its harness call, a refused side moving the call to the next pair and the
+        last pair tried refused raising :class:`RateLimited` (DESIGN 7 v1.799). From v1.816 both sides reserve in one
+        :meth:`RateLimiter.reserve_all`, so a refused pair counts nothing in either window (DESIGN 7 v1.816). From
+        v1.818, with ``harness_reserves=True``, the harness is called as ``harness(root, leaf, messages, reserve)`` and
+        ``reserve(side, tokens)`` reserves each side call it makes, a refusal raised into it as :class:`RateLimited` and
+        one it lets out ending its pair ``error``, and the pair makes no reservation of its own (DESIGN 7 v1.818).
         From v1.899 ``deadline_s``, checked as :meth:`call`'s is, bounds the whole call: one clock read after the
         checks, before ``select_pair``, and one before each pair the call would start; once the time since the first
         is at or above ``deadline_s`` it starts neither that pair nor any later one, so the call raises what a route
@@ -606,10 +605,8 @@ class Executor:
         _check_messages(messages)  # DESIGN 7 v1.1076: right before v1.1074's tags check
         tags, seconds = _call_tags(tags), _deadline_seconds(deadline_s)  # DESIGN 7 v1.1074, then v1.899's deadline
         start = None if seconds is None else _clock_read(self.clock())  # the call's one start read, before select_pair
-        decision = self.router.select_pair(task_name, roots, leaves, flavor,
-                                           generator_model=generator_model,
-                                           exclude_models=exclude_models, policy=policy,
-                                           live=True)  # DESIGN 7 v1.785
+        decision = self.router.select_pair(task_name, roots, leaves, flavor, generator_model=generator_model,
+                                           exclude_models=exclude_models, policy=policy, live=True)  # DESIGN 7 v1.785
         sides = {f"{root}+{leaf}": (root, leaf) for root in roots for leaf in leaves}
         if len(sides) != len(roots) * len(leaves):  # an ID may hold "+", so never split one
             raise ValueError("two pairs have one ID, so a pair's root and leaf cannot be told apart")
@@ -713,15 +710,13 @@ class Executor:
                 if error is not None:
                     attempt = Attempt(entry, "error", error, latency_ms, 0, 0, 0.0)
                 else:
-                    counts, text = _pair_run(run), run["text"]
+                    counts, text = _pair_run(run, entry), run["text"]  # DESIGN 7 v1.1186: the pair ID names it
                     side = float(registry.get(root).cost(*counts[:2]) + registry.get(leaf).cost(*counts[2:]))
-                    attempt = Attempt(entry, "ok", None, latency_ms, counts[0] + counts[2],
-                                      counts[1] + counts[3], side)
+                    attempt = Attempt(entry, "ok", None, latency_ms, counts[0] + counts[2], counts[1] + counts[3], side)
                 cost = attempt.cost_usd
             finally:
                 if hold is not None:  # DESIGN 7 v1.681: settled before the attempt's record
-                    events = (self.ledger.settle_unpriced(hold) if cost is None
-                              else self.ledger.settle(hold, cost))
+                    events = self.ledger.settle_unpriced(hold) if cost is None else self.ledger.settle(hold, cost)
                     for event in events:
                         note(_warned(event))
             if text is not None and validate is not None and not validate(text):
@@ -1991,14 +1986,19 @@ def _shown(value) -> str:
         return f"a value of type {type(value).__name__} whose repr raised"
 
 
-def _pair_run(run) -> Tuple[int, int, int, int]:
-    """A harness's four side counts, its return value checked (DESIGN 7 v1.678)."""
+def _pair_run(run, pair: str) -> Tuple[int, int, int, int]:
+    """A harness's four side counts, its return value checked (DESIGN 7 v1.678), then each count and each kind's
+    root plus leaf sum held to ``2**53`` (``_MAX_TOKENS``), the four first (DESIGN 7 v1.1186, row PAIRTOK1)."""
     if not isinstance(run, Mapping) or not isinstance(run.get("text"), str) or not all(
-            isinstance(run.get(key), int) and not isinstance(run[key], bool) and run[key] >= 0
-            for key in _SIDE_TOTALS):
+            isinstance(run.get(key), int) and not isinstance(run[key], bool) and run[key] >= 0 for key in _SIDE_TOTALS):
         raise ValueError(f"harness must return a mapping of a str text and {', '.join(_SIDE_TOTALS)}, "
                          f"each an int >= 0, got {_shown(run)}")
-    return tuple(run[key] for key in _SIDE_TOTALS)
+    counts = tuple(run[key] for key in _SIDE_TOTALS)
+    sums = [(f"{a} plus {b}", run[a] + run[b]) for a, b in zip(_SIDE_TOTALS[:2], _SIDE_TOTALS[2:])]
+    for key, value in [*zip(_SIDE_TOTALS, counts), *sums]:
+        if value > _MAX_TOKENS:  # DESIGN 7 v1.1186: after v1.678's check of all four, the four, then the two sums
+            raise ValueError(f"harness of pair {_shown(pair)}: {key} must be at most 2**53, got {_shown(value)}")
+    return counts
 
 
 def _expected_output(task, decision) -> int:
