@@ -7,6 +7,7 @@ checks. Committed ahead of the code (v1.1195 red commit).
 """
 
 import inspect
+import json
 from pathlib import Path
 
 import pytest
@@ -250,6 +251,25 @@ def test_the_block_states_the_probe_and_the_words_the_code_gives():
     with pytest.raises(RateLimited) as excinfo:
         rl.reserve(CHEAP, 10)
     assert str(excinfo.value) == "'fiction/cheap' would pass the rpm_limit: 1 used of 1.0 in the window"
+
+
+def test_the_block_says_what_its_examples_show():  # review iter-1198 should-fix 1, nits 1 and 3
+    lines, at, end = _block()
+    text = "\n".join(lines[at:end])
+    for words in ("(12.33; there each task's registry holds the same models)",
+                  "a limiter holds no registry, so it cannot tell a mistyped key from one for a model of another "
+                  "executor's registry",
+                  "v1.786's words (the constructor's since v1.786, in model_routing/budget.py; 4.6 v1.786 says only "
+                  "that it raises `ValueError`)",
+                  "the README names `RateLimiter(limits, ...)` and `from_registry` and builds no limiter in any "
+                  "transcript, and the package and the demo build none"):
+        assert words in text, words
+    assert "the README's limiters" not in text and "a model of another registry" not in text
+    for name in ("routerbench", "llmrouterbench"):
+        models = json.loads((ROOT / "evidence" / name / "rate-limits.json").read_text(encoding="utf-8"))["models"]
+        assert models and all(type(m) is str and m == m.strip() for m in models), name
+    readme = README.read_text(encoding="utf-8")
+    assert "RateLimiter({" not in readme and "rate_limiter=RateLimiter" not in readme
 
 
 def test_the_restated_clauses_are_marked():
