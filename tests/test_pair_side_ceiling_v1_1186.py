@@ -231,18 +231,27 @@ def test_design_7_holds_the_v1_1186_block_after_v1_1185s():
     for words in ("`report`'s record check (8.3 v1.934) still takes no ceiling", "stays row REC9's",
                   "hold to v1.1185 alone"):
         assert not_in.count(words) == 1, words
+    for words in ("From v1.1187 (row PAIRTOK2, review iter-1186 should-fix 1) this names v1.937's too",
+                  "its Not in this version sentence that a harness's side count too large for a float still raises "
+                  "`OverflowError` from `Model.cost` holds to v1.1185 alone"):
+        assert not_in.count(words) == 1, words  # from v1.1187 (row PAIRTOK2)
     assert "v1.678's message, `_SIDE_TOTALS`, `CallResult` and `model_routing.__all__` are unchanged" in major
     assert "the order: v1.678's check first, the four in `_SIDE_TOTALS` order, then the two sums" in tests
     assert _no_dash("\n".join(block)) and all(len(x.encode("utf-8")) <= 6000 for x in block)
 
 
-def test_the_changelog_ends_with_v1_1186_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_1186_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_1186_and_the_status_line_leads_with_it until v1.1187 (row COMPTOK2),
+    # whose line follows it and whose clause leads
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-1] == LINE
-    assert line[-2].startswith("- v1.1185 (2026-12-31): ")
+    assert line[-2] == LINE
+    assert line[-3].startswith("- v1.1185 (2026-12-31): ")
+    assert line[-1].startswith("- v1.1187 (2026-12-31): ")  # from v1.1187 (row COMPTOK2)
     assert sum(x.startswith("- v1.1186 ") for x in line) == 1
     assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
     status = _lines()[2]
-    assert status.startswith("Status: v1.1186, 2026-12-31 (" + CLAUSE + "; v1.1185, spec, code and tests: ")
-    assert status.endswith("(row SHOWN12)" + END) and "(row SHOWN11)" not in status and "; v1.1181, " not in status
+    assert status.startswith("Status: v1.1187, 2026-12-31 (v1.1187, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row COMPTOK2); " + CLAUSE + "; v1.1185, spec, code and tests: ") == 1  # from v1.1187 (row COMPTOK2)
+    assert status.endswith("(row SHOWN13)" + END) and "(row SHOWN11)" not in status and "; v1.1181, " not in status  # from v1.1187 (row COMPTOK2)
+    assert "; v1.1182, " not in status and "(row SHOWN12)" not in status  # from v1.1187 (row COMPTOK2)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000
