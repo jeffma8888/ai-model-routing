@@ -489,7 +489,8 @@ class RateLimiter:
     reservation is counted and taken from as the window prunes it, so no read walks a window (4.6 v1.796).
     ``close`` closes a model until a clock time, a reservation of it refused until then, as a caller does when
     its provider answers 429 (4.6 v1.811). :meth:`reserve_all` reserves several models at once, all or none, as a
-    pair's root and leaf need (4.6 v1.816).
+    pair's root and leaf need (4.6 v1.816). From 4.6 v1.1195 a ``limits`` key with white space at either end is
+    refused, the form 4.1 v1.1193 gives a model's ``id``.
     """
 
     def __init__(self, limits: Mapping[str, Mapping[str, int]], batch_share: float = 0.5,
@@ -500,6 +501,9 @@ class RateLimiter:
         for model, row in limits.items():
             if not isinstance(model, str) or not model:
                 raise ValueError(f"a limits key must be a non-empty model ID, got {_shown(model)}")
+            if model != model.strip():  # DESIGN 4.6 v1.1195: 4.1 v1.1193's form for a model's id
+                raise ValueError("a limits key must be a non-empty model ID with no white space at either end, "
+                                 f"got {_shown(model)}")
             if not isinstance(row, Mapping) or not row:
                 raise ValueError(f"the limits of {_shown(model)} must be a non-empty mapping, got {_shown(row)}")
             for key, value in row.items():

@@ -287,8 +287,9 @@ def test_the_plain_fields_are_shown_by_shown():
 
 
 def test_budget_py_keeps_its_lines_and_its_120_columns():
+    from test_rate_limiter_key_v1_1195 import ADDED_V1_1195  # v1.1195 (row RL1): 4 lines, all budget.py
     lines = _source("budget.py").split("\n")
-    assert len(lines) - 1 == 686 and max(len(x) for x in lines) <= 120
+    assert len(lines) - 1 - ADDED_V1_1195 == 686 and max(len(x) for x in lines) <= 120  # from v1.1195 (row RL1), the count less its lines (row L44)
     text = "\n".join(lines)
     for piece in ('raise ValueError(f"budget {_shown(self.name)} limit_usd must be above 0, got {_shown(self.limit_usd)}")',
                   'raise ValueError(f"budget {_shown(self.name)} mode must be one of {BUDGET_MODES}, got {_shown(self.mode)}")',
@@ -305,7 +306,8 @@ def test_the_package_keeps_its_names_and_stays_under_the_readme_s_rounding():
     from test_pair_sum_index_v1_1191 import ADDED_V1_1191  # v1.1191 (row IDX2): 3 lines, all executor.py
     from test_model_id_v1_1193 import ADDED_V1_1193  # v1.1193 (row REG2): 20 lines, registry.py and router.py
     from test_exclude_padded_v1_1194 import ADDED_V1_1194  # v1.1194 (row EXCL2): 5 lines, all router.py
-    assert sum(len(t.splitlines()) for t in texts) - ADDED_V1_1189 - ADDED_V1_1190 - ADDED_V1_1191 - ADDED_V1_1193 - ADDED_V1_1194 == 15_499  # from v1.1189 (row PROV1), v1.1190 (row IDX1), v1.1191 (row IDX2), v1.1193 (row REG2) and v1.1194 (row EXCL2), the count less their lines (row L44)
+    from test_rate_limiter_key_v1_1195 import ADDED_V1_1195  # v1.1195 (row RL1): 4 lines, all budget.py
+    assert sum(len(t.splitlines()) for t in texts) - ADDED_V1_1189 - ADDED_V1_1190 - ADDED_V1_1191 - ADDED_V1_1193 - ADDED_V1_1194 - ADDED_V1_1195 == 15_499  # from v1.1189 (row PROV1), v1.1190 (row IDX1), v1.1191 (row IDX2), v1.1193 (row REG2), v1.1194 (row EXCL2) and v1.1195 (row RL1), the count less their lines (row L44)
 
 
 # --- the spec -------------------------------------------------------------------------------------------------------
