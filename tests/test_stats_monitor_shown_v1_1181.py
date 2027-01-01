@@ -299,7 +299,8 @@ def test_the_named_places_show_their_values_by_shown():
 def test_the_package_keeps_its_names_and_stays_under_the_readme_s_rounding():
     texts = [p.read_text(encoding="utf-8") for p in sorted(PACKAGE.glob("*.py"))]
     assert len(model_routing.__all__) == 93
-    assert sum(len(t.splitlines()) for t in texts) == 15_499
+    from test_provider_args_v1_1189 import ADDED_V1_1189  # v1.1189 (row PROV1): 44 lines, all providers.py
+    assert sum(len(t.splitlines()) for t in texts) - ADDED_V1_1189 == 15_499  # from v1.1189 (row PROV1), the count less its lines (row L44)
 
 
 # --- the spec -------------------------------------------------------------------------------------------------------

@@ -257,13 +257,15 @@ def test_cli_and_providers_import_shown_from_tasks_and_keep_their_lines():
     assert providers.count("\nfrom typing import Callable, Dict, List, Optional, Protocol, Tuple\n"
                            "from .tasks import _shown\n") == 1
     assert providers.count('raise ValueError(f"options must be None or a mapping, got {type(options).__name__}")') == 1
-    assert len(cli.splitlines()) == 2633 and len(providers.splitlines()) == 513
+    from test_provider_args_v1_1189 import ADDED_V1_1189  # v1.1189 (row PROV1): 44 lines, all providers.py
+    assert len(cli.splitlines()) == 2633 and len(providers.splitlines()) - ADDED_V1_1189 == 513  # from v1.1189 (row PROV1), the count less its lines (row L44)
 
 
 def test_the_package_keeps_its_names_and_stays_under_the_readme_s_rounding():
     texts = [p.read_text(encoding="utf-8") for p in sorted(PACKAGE.glob("*.py"))]
     assert len(model_routing.__all__) == 93
-    assert sum(len(t.splitlines()) for t in texts) == 15_499
+    from test_provider_args_v1_1189 import ADDED_V1_1189  # v1.1189 (row PROV1): 44 lines, all providers.py
+    assert sum(len(t.splitlines()) for t in texts) - ADDED_V1_1189 == 15_499  # from v1.1189 (row PROV1), the count less its lines (row L44)
 
 
 # --- the spec -------------------------------------------------------------------------------------------------------

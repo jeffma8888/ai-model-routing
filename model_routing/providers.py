@@ -92,10 +92,13 @@ class FakeProvider:
     Exceptions raised by a script callable propagate unchanged; a model ID
     missing from the script raises :class:`ProviderError`. ``calls`` records
     ``(model_id, messages)`` in call order, and ``call_options`` each call's
-    ``options``: ``None`` when it passed none, else a deep copy (DESIGN 6 v1.574).
+    ``options``: ``None`` when it passed none, else a deep copy (DESIGN 6 v1.574). A ``script`` that is no
+    mapping of ``str`` to callables raises ``ValueError`` when the fake is built, naming the type it holds; the
+    script is kept as given, so an entry added to it later is not checked (DESIGN 6 v1.1189).
     """
 
     def __init__(self, script: Dict[str, Callable[[List[dict]], Completion]]):
+        _check_script(script)  # DESIGN 6 v1.1189
         self.script = script
         self.calls: List[Tuple[str, List[dict]]] = []
         self.call_options: List[Optional[dict]] = []
@@ -108,6 +111,41 @@ class FakeProvider:
         if model_id not in self.script:
             raise ProviderError(f"no scripted response for model {_shown(model_id)}")
         return self.script[model_id](messages)
+
+
+def _check_script(script) -> None:
+    """Refuse a ``FakeProvider`` script that is no mapping of ``str`` to callables (DESIGN 6 v1.1189)."""
+    if not isinstance(script, Mapping):
+        raise ValueError(f"script must be a mapping of str to callables, got {type(script).__name__}")
+    for model_id, respond in script.items():
+        if not isinstance(model_id, str):
+            raise ValueError(f"script must map str to callables, got a key of type {type(model_id).__name__}")
+        if not callable(respond):
+            raise ValueError(f"script must map str to callables, got a value of type {type(respond).__name__} "
+                             f"for model {_shown(model_id)}")
+
+
+def _check_arguments(api_key_env, model_map, opener, clock) -> None:
+    """Refuse an ``OpenAICompatibleProvider`` argument of the wrong type, in the signature's order, naming the
+    argument and a type alone, never a value, which may be a key (DESIGN 6 v1.1189)."""
+    if not isinstance(api_key_env, str):
+        raise ValueError(f"api_key_env must be a str naming an environment variable, "
+                         f"got {type(api_key_env).__name__}")
+    if model_map is not None:
+        if not isinstance(model_map, Mapping):
+            raise ValueError(f"model_map must be None or a mapping of non-empty str to non-empty str, "
+                             f"got {type(model_map).__name__}")
+        for key, value in model_map.items():
+            for part, item in (("key", key), ("value", value)):
+                if not isinstance(item, str):
+                    raise ValueError(f"model_map must map non-empty str to non-empty str, got a {part} of "
+                                     f"type {type(item).__name__}")
+                if not item:
+                    raise ValueError(f"model_map must map non-empty str to non-empty str, got an empty {part}")
+    if opener is not None and not callable(opener):
+        raise ValueError(f"opener must be None or callable, got {type(opener).__name__}")
+    if not callable(clock):
+        raise ValueError(f"clock must be callable, got {type(clock).__name__}")
 
 
 class OpenAICompatibleProvider:
@@ -128,6 +166,11 @@ class OpenAICompatibleProvider:
 
     ``clock``, keyword-only, returns the seconds :meth:`complete` reads a ``time_left_s`` against
     (DESIGN 6 v1.879).
+
+    After ``base_url``, the constructor refuses with ``ValueError``, naming the argument and a type and never a
+    value, an ``api_key_env`` that is no ``str`` (an empty one names a variable never set), a ``model_map``
+    that is not None and no mapping of non-empty ``str`` to non-empty ``str``, an ``opener`` that is not None
+    and not callable, and a ``clock`` that is not callable (DESIGN 6 v1.1189).
     """
 
     def __init__(self, base_url: str, api_key_env: str = "OPENAI_API_KEY",
@@ -135,6 +178,7 @@ class OpenAICompatibleProvider:
                  opener: Optional[Callable] = None, *,
                  clock: Callable[[], float] = time.monotonic):
         _validate_base_url(base_url)
+        _check_arguments(api_key_env, model_map, opener, clock)  # DESIGN 6 v1.1189
         self.base_url = base_url
         self.api_key_env = api_key_env
         self.model_map = dict(model_map or {})

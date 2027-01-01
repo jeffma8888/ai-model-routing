@@ -44,6 +44,7 @@ MAP_TYPE = "model_map must be None or a mapping of non-empty str to non-empty st
 MAP_ITEM = "model_map must map non-empty str to non-empty str, got "
 SCRIPT_TYPE = "script must be a mapping of str to callables, got "
 SCRIPT_ITEM = "script must map str to callables, got "
+ADDED_V1_1189 = 44  # the lines v1.1189's code adds to model_routing/*.py, all in providers.py (513 to 557)
 
 
 def _lines():
@@ -226,7 +227,8 @@ def test_readme_s_package_line_says_about_16_000_lines_and_v1_1188_s_bytes_are_o
     # the code took model_routing/*.py from 15,499 lines to 15,543, past the 15,500 that rounds to 15,000
     # (tests/test_health_readme.py)
     text = README.read_text(encoding="utf-8")
-    assert package_lines(ROOT / "model_routing") == 15_543
+    assert package_lines(ROOT / "model_routing") == 15_499 + ADDED_V1_1189 == 15_543
+    assert (ROOT / "model_routing" / "providers.py").read_bytes().count(b"\n") == 513 + ADDED_V1_1189
     assert PACKAGE_LINE_V1_1189 == "- Python 3.10+, standard library only, about 16,000 lines you can read in an afternoon\n"
     assert text.split("\n")[4] + "\n" == PACKAGE_LINE_V1_1189 and PACKAGE_LINE_V1_1075 not in text
     back = without_v1_1189(text)
@@ -284,7 +286,8 @@ def test_the_block_stands_after_v1_1184_s_and_states_the_rule():
                   "`script must map str to callables, got a value of type <type> for model <model>`",
                   "An empty `api_key_env` is taken as a variable that is never set",
                   "a list of pairs, which `dict(...)` took to v1.1188, is refused",
-                  "15,499 lines to 15,543", "`about 16,000 lines` (5.2 v1.850)"):
+                  "15,499 lines to 15,543", "`about 16,000 lines` (5.2 v1.850)",
+                  "each reading the count less v1.1189's 44 (`ADDED_V1_1189`, all in providers.py)"):
         assert text.count(words) == 1, words
     assert all(_no_dash(x) and len(x.encode("utf-8")) <= 6000 for x in block)
 
