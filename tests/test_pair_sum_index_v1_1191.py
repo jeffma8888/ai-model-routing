@@ -267,7 +267,8 @@ def test_the_code_adds_three_lines_to_executor_py_and_readme_s_package_line_stay
     from test_model_id_v1_1193 import ADDED_V1_1193  # v1.1193 (row REG2): 20 lines, registry.py and router.py
     from test_exclude_padded_v1_1194 import ADDED_V1_1194  # v1.1194 (row EXCL2): 5 lines, all router.py
     from test_rate_limiter_key_v1_1195 import ADDED_V1_1195  # v1.1195 (row RL1): 4 lines, all budget.py
-    assert package_lines(ROOT / "model_routing") - ADDED_V1_1193 - ADDED_V1_1194 - ADDED_V1_1195 == 15_548 + ADDED_V1_1191 == 15_551  # from v1.1193 (row REG2), v1.1194 (row EXCL2) and v1.1195 (row RL1), the count less their lines (row L44)
+    from test_workflow_step_route_v1_1196 import ADDED_V1_1196  # v1.1196 (row WFSTEP1): 7 lines, all stats.py
+    assert package_lines(ROOT / "model_routing") - ADDED_V1_1193 - ADDED_V1_1194 - ADDED_V1_1195 - ADDED_V1_1196 == 15_548 + ADDED_V1_1191 == 15_551  # from v1.1193 (row REG2), v1.1194 (row EXCL2), v1.1195 (row RL1) and v1.1196 (row WFSTEP1), the count less their lines (row L44)
     assert (ROOT / "model_routing" / "executor.py").read_bytes().count(b"\n") == 2148 + ADDED_V1_1191
     line = "- Python 3.10+, standard library only, about 16,000 lines you can read in an afternoon"
     assert README.read_text(encoding="utf-8").split("\n")[4] == line  # 15,551 rounds to 16,000

@@ -191,7 +191,8 @@ def test_the_docstring_names_the_rule():
 
 def test_the_package_keeps_its_names_and_readme_s_package_line_stays():
     assert len(model_routing.__all__) == 93
-    assert package_lines(ROOT / "model_routing") == 15_576 + ADDED_V1_1195 == 15_580  # rounds to 16,000 (row L44)
+    from test_workflow_step_route_v1_1196 import ADDED_V1_1196  # v1.1196 (row WFSTEP1): 7 lines, all stats.py
+    assert package_lines(ROOT / "model_routing") - ADDED_V1_1196 == 15_576 + ADDED_V1_1195 == 15_580  # from v1.1196 (row WFSTEP1), the count less its lines (row L44)
     assert (ROOT / "model_routing" / "budget.py").read_bytes().count(b"\n") == 686 + ADDED_V1_1195
     assert "about 16,000 lines" in README.read_text(encoding="utf-8").split("\n")[4]
     assert budget_module.RateLimiter is RateLimiter

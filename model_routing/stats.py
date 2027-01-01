@@ -302,7 +302,9 @@ def _check_workflow_routes(workflow_id: object, routes: object) -> Tuple[Tuple[s
     calls one of its methods, so no ``__eq__``, ``__contains__``, ``__hash__`` or truth of its own decides
     it (DESIGN 4.8 v1.1102, review iter-1076 must-fix 1 and 2). ``routes`` and each pair are read once,
     each into a ``tuple``, and every check and the returned pairs use those tuples, so a container whose
-    later read differs is keyed by the values checked (review iter-1084 must-fix 1).
+    later read differs is keyed by the values checked (review iter-1084 must-fix 1). From v1.1196 a route with white
+    space at either end is refused once v1.710's step-twice check has passed, naming the workflow, the step and the
+    route, as no ID has that form (DESIGN 4.8 v1.1196, 4.1 v1.1193).
     """
     if _subclass(workflow_id):  # DESIGN 4.8 v1.1102
         raise ValueError(f"workflow_id must be a non-empty string without '@', got {_shown(workflow_id)} "
@@ -330,6 +332,10 @@ def _check_workflow_routes(workflow_id: object, routes: object) -> Tuple[Tuple[s
         if step in seen:
             raise ValueError(f"step {_shown(step)} is named twice in the routes of workflow {_shown(workflow_id)}")
         seen.add(step)
+    for step, route in pairs:  # DESIGN 4.8 v1.1196: each route in 4.1 v1.1193's form, in the routes' order
+        if route != route.strip():
+            raise ValueError(f"route {_shown(route)} of step {_shown(step)} in the routes of workflow "
+                             f"{_shown(workflow_id)} has white space at either end")
     return pairs
 
 
@@ -654,7 +660,8 @@ class Stats:
         type named (DESIGN 4.8 v1.1102). Raises ``ValueError`` and adds nothing when any argument is
         invalid. From v1.1162 the combination's runs with these added must not hold 1 or more successes with a
         ``trials`` above ``_MAX_TRIALS``, the counts ``wilson_lower_bound`` refuses, checked after every other check
-        (DESIGN 4.3 v1.1162), so every combination held is one the bound computes on.
+        (DESIGN 4.3 v1.1162), so every combination held is one the bound computes on. From v1.1196 a route with
+        white space at either end is refused, naming the workflow, the step and the route (DESIGN 4.8 v1.1196).
         """
         pairs = _check_workflow_routes(workflow_id, routes)
         if not (_is_int(successes) and _is_int(trials)):
