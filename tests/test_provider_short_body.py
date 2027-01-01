@@ -298,9 +298,12 @@ def test_design_6_states_v1_882_before_v1_883():
     assert six[-5].startswith("  - Tests (tests/test_provider_short_body.py): ")
     # v1.1152's Tests item (row RW2), whose five lines follow v1.881's, precedes v1.882 from v1.1152, and from
     # v1.1184 v1.1184's Tests item (row RW3), whose five lines follow v1.1152's, so each line before is five further
-    assert six[-7].startswith("  - Tests (tests/test_evidence_fetch_error_closed_v1_1184.py): ")  # from v1.1184
-    assert six[-12].startswith("  - Tests (tests/test_provider_error_closed_v1_1152.py): ")  # six[-7] to v1.1183
-    assert six[-17].startswith("  - Tests (tests/test_provider_case_redaction.py): ")  # six[-12] to v1.1183
+    # and from v1.1189 v1.1189's Tests item (row PROV1), whose six lines follow v1.1184's, so each line before is
+    # six further again
+    assert six[-7].startswith("  - Tests (tests/test_provider_args_v1_1189.py): ")  # from v1.1189
+    assert six[-13].startswith("  - Tests (tests/test_evidence_fetch_error_closed_v1_1184.py): ")  # six[-7] to v1.1188
+    assert six[-18].startswith("  - Tests (tests/test_provider_error_closed_v1_1152.py): ")  # six[-12] to v1.1188
+    assert six[-23].startswith("  - Tests (tests/test_provider_case_redaction.py): ")  # six[-17] to v1.1188
     assert six[-4].startswith("- v1.883 what one chunk read may wait for (row T129, ")
     bullet = "\n".join(six[-6:-4])
     assert bullet.isascii() and not any(d in bullet for d in NO_DASH)
@@ -340,18 +343,18 @@ def test_the_changelog_holds_v1_882_before_v1_883_and_its_clause_left_the_status
     # named test_the_changelog_ends_with_v1_882_and_the_status_line_leads_with_it until v1.883 (row T129), whose
     # line ends the file and whose clause leads
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-307].startswith("- v1.882 (2026-12-09): spec, code and tests (6, row T128, review iter-793 "
+    assert changelog[-308].startswith("- v1.882 (2026-12-09): spec, code and tests (6, row T128, review iter-793 "
                                     "should-fix 1). With a time left, `OpenAICompatibleProvider.complete` raises "
                                     "v1.878's `IncompleteRead` failure for a body cut short of its `Content-Length`")
     assert "a chunked body cut short is stated: its counts may differ, and a cut at a size line that reads as 0 " \
-        "raises on neither path" in changelog[-307]
-    assert changelog[-307].endswith("without a time left nothing changes.")
-    assert changelog[-308].startswith("- v1.881 (2026-12-09): ")
-    assert changelog[-306].startswith("- v1.883 (2026-12-09): ")
-    assert len(changelog[-307].encode("utf-8")) <= 600 and changelog[-307].isascii()
+        "raises on neither path" in changelog[-308]
+    assert changelog[-308].endswith("without a time left nothing changes.")
+    assert changelog[-309].startswith("- v1.881 (2026-12-09): ")
+    assert changelog[-307].startswith("- v1.883 (2026-12-09): ")
+    assert len(changelog[-308].encode("utf-8")) <= 600 and changelog[-308].isascii()
     status = (ROOT / "DESIGN.md").read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1188, 2027-01-01 (v1.1188, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1189, 2027-01-01 (v1.1189, ")  # the newest version leads (each version moves this pin)
     assert "; v1.882, " not in status and "(row T128)" not in status  # from v1.887 (row T130)
     assert "; v1.881, " not in status and "(row REDACT2)" not in status  # from v1.886 (row DOC78)
-    assert status.endswith("collector to warn of (row RW3); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("an outcome row's are (row COMPTOK1); earlier versions are in CHANGELOG.md)")
     assert status.count("; v1.") == 4 and "(row DEADLINE1b2)" not in status and status.isascii()

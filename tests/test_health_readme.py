@@ -23,8 +23,8 @@ from model_routing.monitor import RECORD_KEYS
 from test_readme import package_lines
 from test_readme_production import PRODUCTION, PRODUCTION_CAP_V1_629, link_problems, paragraphs, size
 from test_readme_trim import (ADDED_V1_850, HEALTH_LEAD, PACKAGE_LINE_V1_850, PACKAGE_LINE_V1_900, PACKAGE_LINE_V1_1000,
-                              PACKAGE_LINE_V1_1075, RATE_LEAD, README_SHA256_V1_849, without_v1_850, without_v1_851,
-                              without_v1_900, without_v1_1000, without_v1_1075)
+                              PACKAGE_LINE_V1_1075, PACKAGE_LINE_V1_1189, RATE_LEAD, README_SHA256_V1_849, without_v1_850,
+                              without_v1_851, without_v1_900, without_v1_1000, without_v1_1075, without_v1_1189)
 
 ROOT = Path(__file__).resolve().parents[1]
 README = ROOT / "README.md"
@@ -98,8 +98,10 @@ def test_the_package_line_is_the_line_count_rounded_to_the_nearest_thousand():
     # v1.850: 12,146 lines (`wc -l`), so `about 12,000`; from v1.900 (row DEADLINE6b) 12,514, so `about 13,000`,
     # and v1.850's line is one step back (without_v1_900, tests/test_executor_time_left_pair.py); from v1.1000
     # (row STATS1) 13,551, so `about 14,000`, and v1.900's line is one step back (without_v1_1000); from v1.1075
-    # (row TAG1b) 14,518, so `about 15,000`, and v1.1000's line is one step back (without_v1_1075)
-    assert line + "\n" == PACKAGE_LINE_V1_1075 and without_v1_1075(line + "\n") == PACKAGE_LINE_V1_1000
+    # (row TAG1b) 14,518, so `about 15,000`, and v1.1000's line is one step back (without_v1_1075); from v1.1189
+    # (row PROV1) 15,543, so `about 16,000`, and v1.1075's line is one step back (without_v1_1189)
+    assert line + "\n" == PACKAGE_LINE_V1_1189 and without_v1_1189(line + "\n") == PACKAGE_LINE_V1_1075
+    assert without_v1_1075(line + "\n") == PACKAGE_LINE_V1_1000  # without_v1_1075 reads through without_v1_1189
     assert without_v1_1000(line + "\n") == PACKAGE_LINE_V1_900  # without_v1_1000 reads through without_v1_1075
     assert without_v1_900(line + "\n") == PACKAGE_LINE_V1_850  # without_v1_900 reads through without_v1_1000
 
@@ -177,7 +179,7 @@ def test_the_changelog_holds_v1_850_and_its_clause_left_the_status_line():
     # ..._comes_third_in_the_status_line until v1.853 (row T117), then ..._comes_fourth_in_the_status_line until
     # v1.854 (row E28f), then ..._comes_fifth_in_the_status_line until v1.855 (row T119), whose clause pushed it off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-339]
+    last = changelog[-340]
     assert last.startswith("- v1.850 (2026-12-07): docs and tests (5.2, row DOC70). README's production section "
                            "gains one paragraph after the one on rate limits: the health rule, off by default, ")
     for words in ("opens a model after `open_after_errors` errors in a row,",
@@ -194,7 +196,7 @@ def test_the_changelog_holds_v1_850_and_its_clause_left_the_status_line():
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
     # v1.851 (row T115) led the Status line with v1.850 second (tests/test_health_readme_v1_851.py); the newest
     # version leads (each version moves this pin)
-    assert status.startswith("Status: v1.1188, 2027-01-01 (v1.1188, ")
+    assert status.startswith("Status: v1.1189, 2027-01-01 (v1.1189, ")
     # from v1.854 (row E28f) its clause ended the Status line; from v1.855 (row T119) it has left it, and v1.851's
     # ends it; from v1.856 (row T120) v1.852's
     assert "; v1.850, " not in status and "and its package line says about 12,000 lines (row DOC70)" not in status
@@ -209,6 +211,6 @@ def test_the_changelog_holds_v1_850_and_its_clause_left_the_status_line():
     # from v1.865 (row DOC75) v1.860's clause has left the line too, and v1.861's ends it
     # from v1.866 (row T125) v1.861's clause has left the line too, and v1.862's ends it
     # later versions pushed more off; the oldest clause kept ends it (v1.891's at v1.895, row T134)
-    assert status.endswith("error for the collector to warn of (row RW3); earlier versions are in "
+    assert status.endswith("task's counts and an outcome row's are (row COMPTOK1); earlier versions are in "
                            "CHANGELOG.md)")
     assert status.count("; v1.") == 4 and status.isascii() and "; v1.845, " not in status

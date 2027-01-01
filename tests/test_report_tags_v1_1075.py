@@ -185,12 +185,16 @@ def test_the_cli_reports_a_good_log_as_at_v1_1074(tmp_path, capsys):
 
 # --- README's package line (5.2 v1.850) -------------------------------------------------------------------------
 
-def test_readme_s_package_line_says_about_15_000_lines_and_v1_1074_s_bytes_are_one_step_back():
-    # the code took model_routing/*.py to 14,518 lines, past the 14,500 that rounds to 14,000
+def test_readme_s_package_line_said_about_15_000_lines_and_v1_1074_s_bytes_are_one_step_back():
+    # named test_readme_s_package_line_says_about_15_000_lines_and_v1_1074_s_bytes_are_one_step_back until v1.1189
+    # (row PROV1), whose code took it to 15,543 lines, so `about 16,000`, v1.1075's line one step back
+    # (without_v1_1189); the code took model_routing/*.py to 14,518 lines, past the 14,500 that rounds to 14,000
     # (tests/test_health_readme.py)
-    from test_readme_trim import (PACKAGE_LINE_V1_1000, PACKAGE_LINE_V1_1075, README_SHA256_V1_1074,
-                                  without_v1_1075)
+    from test_readme_trim import (PACKAGE_LINE_V1_1000, PACKAGE_LINE_V1_1075, PACKAGE_LINE_V1_1189,
+                                  README_SHA256_V1_1074, without_v1_1075, without_v1_1189)
     text = README.read_text(encoding="utf-8")
+    assert text.split("\n")[4] + "\n" == PACKAGE_LINE_V1_1189 and PACKAGE_LINE_V1_1075 not in text  # from v1.1189
+    text = without_v1_1189(text)  # from v1.1189 (row PROV1): v1.1188's bytes
     assert PACKAGE_LINE_V1_1075 == "- Python 3.10+, standard library only, about 15,000 lines you can read in an afternoon\n"
     assert text.split("\n")[4] + "\n" == PACKAGE_LINE_V1_1075 and PACKAGE_LINE_V1_1000 not in text
     back = without_v1_1075(text)
@@ -249,15 +253,15 @@ def test_the_changelog_holds_v1_1075_and_its_clause_has_left_the_status_line():
     assertions change form, and at every place between they pin the clause between the one before it and the
     one after it the same way (row SAME4f, review iter-1046 nit 1)."""
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-114] == LINE
-    assert changelog[-115].startswith("- v1.1074 (2026-12-22): ")
-    assert changelog[-113].startswith("- v1.1076 (2026-12-22): ")  # from v1.1076 (row MSG1)
+    assert changelog[-115] == LINE
+    assert changelog[-116].startswith("- v1.1074 (2026-12-22): ")
+    assert changelog[-114].startswith("- v1.1076 (2026-12-22): ")  # from v1.1076 (row MSG1)
     assert sum(x.startswith("- v1.1075 ") for x in changelog) == 1
     assert LINE.isascii() and "\u2013" not in LINE and "\u2014" not in LINE and len(LINE.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1188, 2027-01-01 (v1.1188, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1189, 2027-01-01 (v1.1189, ")  # the newest version leads (each version moves this pin)
     assert CLAUSE not in status and "; v1.1075, " not in status and "(row TAG1b)" not in status  # from v1.1080 (row MSG1b)
-    assert status.endswith(" (row RW3)" + END)  # from v1.1188 (row PAIRTOK4)
+    assert status.endswith(" (row COMPTOK1)" + END)  # from v1.1189 (row PROV1)
     assert "; v1.1070, " not in status and "(row SAME4e)" not in status  # v1.1075's clause pushed v1.1070's off
     assert "; v1.1071, " not in status and "(row NUM2)" not in status  # from v1.1076 (row MSG1)
     assert "; v1.1074, " not in status and "(row TAG1a)" not in status  # from v1.1079 (row MSG1a)
