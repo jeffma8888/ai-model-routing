@@ -195,10 +195,11 @@ def test_the_check_reads_the_tasks_ceiling():
 
 
 def test_the_docstrings_say_so():
-    check = executor_module._check_counts.__doc__
-    assert "above ``2**53`` (``_MAX_TOKENS``)" in check and "DESIGN 7 v1.1185" in check
-    assert "From v1.1185 one above ``2**53`` raises too (DESIGN 7 v1.1185)" in \
-        executor_module.Executor._provider_call.__doc__
+    check = " ".join(executor_module._check_counts.__doc__.split())
+    assert "or, next, above ``2**53`` (``_MAX_TOKENS``) (DESIGN 7 v1.1185, row COMPTOK1)" in check
+    call = " ".join(executor_module.Executor._provider_call.__doc__.split())
+    assert call.endswith("is written as 0.0 (DESIGN 7 v1.937). From v1.1185 one above ``2**53`` raises too (DESIGN 7 "
+                         "v1.1185).")
 
 
 # --- the spec -------------------------------------------------------------------------------------------------------

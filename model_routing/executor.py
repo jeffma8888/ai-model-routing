@@ -1751,15 +1751,15 @@ class Executor:
 
     def _provider_call(self, model_id: str, messages: List[dict], task, registry, deadline=None,
                        any_provider: bool = False):
-        """One provider call and its attempt. With ``deadline``, the call's start read and ``deadline_s``, a
-        provider whose ``complete`` takes ``time_left_s`` is passed the time left at the latency read, and none
-        left makes no call: an ``error`` attempt with no second read; a time left that is not finite passes no
-        keyword (DESIGN 7 v1.884). From v1.905 ``any_provider``, true for a cascade's strong leg and each model
-        call of a procedure's handle, makes no call with none left whatever the provider's signature, and passes
-        ``time_left_s`` still only to a provider that takes it (DESIGN 7 v1.905). From v1.937 a completion whose
-        ``input_tokens`` or ``output_tokens`` is no ``int`` >= 0, or is one too large for a float, raises
-        ``ValueError`` naming the model and the key, after the health count and before ``Model.cost``, and a
-        latency that is not a finite number above 0 is written as 0.0 (DESIGN 7 v1.937)."""
+        """One provider call and its attempt. With ``deadline``, the call's start read and ``deadline_s``, a provider
+        whose ``complete`` takes ``time_left_s`` is passed the time left at the latency read, and none left makes no
+        call: an ``error`` attempt with no second read; a time left that is not finite passes no keyword (DESIGN 7
+        v1.884). From v1.905 ``any_provider``, true for a cascade's strong leg and each model call of a procedure's
+        handle, makes no call with none left whatever the provider's signature, and passes ``time_left_s`` still only
+        to a provider that takes it (DESIGN 7 v1.905). From v1.937 a completion whose ``input_tokens`` or
+        ``output_tokens`` is no ``int`` >= 0, or is one too large for a float, raises ``ValueError`` naming the model
+        and the key, after the health count and before ``Model.cost``, and a latency that is not a finite number
+        above 0 is written as 0.0 (DESIGN 7 v1.937). From v1.1185 one above ``2**53`` raises too (DESIGN 7 v1.1185)."""
         options = registry.get(model_id).provider_options if model_id in registry else {}
         start = _clock_read(self.clock())
         extra = {}
@@ -1966,19 +1966,19 @@ def _latency_ms(seconds) -> float:
 
 def _check_counts(model_id: str, completion) -> None:
     """Refuse a completion's ``input_tokens`` or ``output_tokens``, the first in that order, each checked whole,
-    that is no ``int`` >= 0 (a ``bool`` is not one) or is one too large for a float, before ``Model.cost`` prices
-    it, where it was written as given or raised a bare ``TypeError`` or ``OverflowError`` (DESIGN 7 v1.937, row
-    REC5): a provider bug, not an outage. Each value is shown by ``repr``, or by its type when that raises."""
+    that is no ``int`` >= 0 (a ``bool`` is not one) or too large for a float (DESIGN 7 v1.937, row REC5) or, next,
+    above ``2**53`` (``_MAX_TOKENS``) (DESIGN 7 v1.1185, row COMPTOK1), before ``Model.cost`` prices it: a provider
+    bug, not an outage. Each value is shown by ``repr``, or by its type when that raises."""
     for key in ("input_tokens", "output_tokens"):
-        value = getattr(completion, key)
+        value, at = getattr(completion, key), f"provider completion of {_shown(model_id)}: {key}"
         if not isinstance(value, int) or isinstance(value, bool) or value < 0:
-            raise ValueError(f"provider completion of {_shown(model_id)}: {key} must be an int >= 0, "
-                             f"got {_shown(value)}")
+            raise ValueError(f"{at} must be an int >= 0, got {_shown(value)}")
         try:
             float(value)
         except OverflowError:
-            raise ValueError(f"provider completion of {_shown(model_id)}: {key} is too large for a float to price, "
-                             f"got {_shown(value)}") from None
+            raise ValueError(f"{at} is too large for a float to price, got {_shown(value)}") from None
+        if value > _MAX_TOKENS:  # DESIGN 7 v1.1185: after v1.937's two checks of this key
+            raise ValueError(f"{at} must be at most 2**53, got {_shown(value)}")
 
 
 def _shown(value) -> str:
