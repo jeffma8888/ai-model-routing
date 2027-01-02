@@ -214,7 +214,7 @@ RESTATED = [
     ("- v1.661 `consensus-labels --grades FILE --judges A,B --reruns N --out FILE ",
      "`--judges` is split at each comma, nothing stripped, and passed as the list `judges` (from v1.1204 a name with "
      "white space at either end, the ` beta/j2` of `acme/j1, beta/j2` say, is refused by `consensus_labels` before any "
-     "grade row is read, in 4.3 v1.1204's words, exit 2; " + MARK + ");"),
+     "grade row is checked, in 4.3 v1.1204's words, exit 2; " + MARK + ");"),  # "read" until review iter-1208 nit 1
 ]
 
 
