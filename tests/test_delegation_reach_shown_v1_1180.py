@@ -249,7 +249,8 @@ def test_the_package_keeps_its_names_and_stays_under_the_readme_s_rounding():
     from test_stats_model_keys_v1_1200 import ADDED_V1_1200  # v1.1200 (row STATSKEY1): 12 lines, all stats.py
     from test_session_route_v1_1201 import ADDED_V1_1201  # v1.1201 (row SESS4): 5 lines, all router.py
     from test_price_ceiling_v1_1202 import ADDED_V1_1202  # v1.1202 (row REG4): 16 lines, all registry.py
-    assert sum(len(t.splitlines()) for t in texts) - ADDED_V1_1189 - ADDED_V1_1190 - ADDED_V1_1191 - ADDED_V1_1193 - ADDED_V1_1194 - ADDED_V1_1195 - ADDED_V1_1196 - ADDED_V1_1197 - ADDED_V1_1198 - ADDED_V1_1199 - ADDED_V1_1200 - ADDED_V1_1201 - ADDED_V1_1202 == 15_499  # from v1.1189 (row PROV1), v1.1190 (row IDX1), v1.1191 (row IDX2), v1.1193 (row REG2), v1.1194 (row EXCL2), v1.1195 (row RL1), v1.1196 (row WFSTEP1), v1.1197 (row PROMEX1), v1.1198 (row PROMCOMB1), v1.1199 (row RL2), v1.1200 (row STATSKEY1), v1.1201 (row SESS4) and v1.1202 (row REG4), the count less their lines (row L44)
+    from test_calibrate_row_keys_v1_1203 import ADDED_V1_1203  # v1.1203 (row CAL2): 8 lines, all stats.py
+    assert sum(len(t.splitlines()) for t in texts) - ADDED_V1_1189 - ADDED_V1_1190 - ADDED_V1_1191 - ADDED_V1_1193 - ADDED_V1_1194 - ADDED_V1_1195 - ADDED_V1_1196 - ADDED_V1_1197 - ADDED_V1_1198 - ADDED_V1_1199 - ADDED_V1_1200 - ADDED_V1_1201 - ADDED_V1_1202 - ADDED_V1_1203 == 15_499  # from v1.1189 (row PROV1), v1.1190 (row IDX1), v1.1191 (row IDX2), v1.1193 (row REG2), v1.1194 (row EXCL2), v1.1195 (row RL1), v1.1196 (row WFSTEP1), v1.1197 (row PROMEX1), v1.1198 (row PROMCOMB1), v1.1199 (row RL2), v1.1200 (row STATSKEY1), v1.1201 (row SESS4), v1.1202 (row REG4) and v1.1203 (row CAL2), the count less their lines (row L44)
 
 
 # --- the spec -------------------------------------------------------------------------------------------------------
@@ -302,36 +303,37 @@ def test_the_changelog_holds_v1_1180_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_1180_and_its_clause_ends_the_status_line until v1.1185 (row COMPTOK1),
     # whose clause pushed v1.1180's off
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-23] == LINE
-    assert line[-24].startswith("- v1.1179 (2026-12-31): ")
-    assert line[-22].startswith("- v1.1181 (2026-12-31): ")  # from v1.1181 (row SHOWN11)
-    assert line[-21].startswith("- v1.1182 (2026-12-31): ")  # from v1.1182 (row SHOWN12)
-    assert line[-20].startswith("- v1.1183 (2026-12-31): ")  # from v1.1183 (row SHOWN13)
-    assert line[-19].startswith("- v1.1184 (2026-12-31): ")  # from v1.1184 (row RW3)
-    assert line[-18].startswith("- v1.1185 (2026-12-31): ")  # from v1.1185 (row COMPTOK1)
-    assert line[-17].startswith("- v1.1186 (2026-12-31): ")  # from v1.1186 (row PAIRTOK1)
-    assert line[-16].startswith("- v1.1187 (2026-12-31): ")  # from v1.1187 (row COMPTOK2)
-    assert line[-15].startswith("- v1.1188 (2027-01-01): ")  # from v1.1188 (row PAIRTOK4)
-    assert line[-14].startswith("- v1.1189 (2027-01-01): ")  # from v1.1189 (row PROV1)
-    assert line[-13].startswith("- v1.1190 (2027-01-01): ")  # from v1.1190 (row IDX1)
-    assert line[-12].startswith("- v1.1191 (2027-01-01): ")  # from v1.1191 (row IDX2)
-    assert line[-11].startswith("- v1.1192 (2027-01-01): ")  # from v1.1192 (row IDX3)
-    assert line[-10].startswith("- v1.1193 (2027-01-01): ")  # from v1.1193 (row REG2)
-    assert line[-9].startswith("- v1.1194 (2027-01-01): ")  # from v1.1194 (row EXCL2)
-    assert line[-8].startswith("- v1.1195 (2027-01-01): ")  # from v1.1195 (row RL1)
-    assert line[-7].startswith("- v1.1196 (2027-01-01): ")  # from v1.1196 (row WFSTEP1)
-    assert line[-6].startswith("- v1.1197 (2027-01-01): ")  # from v1.1197 (row PROMEX1)
-    assert line[-5].startswith("- v1.1198 (2027-01-02): ")  # from v1.1198 (row PROMCOMB1)
-    assert line[-4].startswith("- v1.1199 (2027-01-02): ")  # from v1.1199 (row RL2)
-    assert line[-3].startswith("- v1.1200 (2027-01-02): ")  # from v1.1200 (row STATSKEY1)
-    assert line[-2].startswith("- v1.1201 (2027-01-02): ")  # from v1.1201 (row SESS4)
-    assert line[-1].startswith("- v1.1202 (2027-01-02): ")  # from v1.1202 (row REG4)
+    assert line[-24] == LINE
+    assert line[-25].startswith("- v1.1179 (2026-12-31): ")
+    assert line[-23].startswith("- v1.1181 (2026-12-31): ")  # from v1.1181 (row SHOWN11)
+    assert line[-22].startswith("- v1.1182 (2026-12-31): ")  # from v1.1182 (row SHOWN12)
+    assert line[-21].startswith("- v1.1183 (2026-12-31): ")  # from v1.1183 (row SHOWN13)
+    assert line[-20].startswith("- v1.1184 (2026-12-31): ")  # from v1.1184 (row RW3)
+    assert line[-19].startswith("- v1.1185 (2026-12-31): ")  # from v1.1185 (row COMPTOK1)
+    assert line[-18].startswith("- v1.1186 (2026-12-31): ")  # from v1.1186 (row PAIRTOK1)
+    assert line[-17].startswith("- v1.1187 (2026-12-31): ")  # from v1.1187 (row COMPTOK2)
+    assert line[-16].startswith("- v1.1188 (2027-01-01): ")  # from v1.1188 (row PAIRTOK4)
+    assert line[-15].startswith("- v1.1189 (2027-01-01): ")  # from v1.1189 (row PROV1)
+    assert line[-14].startswith("- v1.1190 (2027-01-01): ")  # from v1.1190 (row IDX1)
+    assert line[-13].startswith("- v1.1191 (2027-01-01): ")  # from v1.1191 (row IDX2)
+    assert line[-12].startswith("- v1.1192 (2027-01-01): ")  # from v1.1192 (row IDX3)
+    assert line[-11].startswith("- v1.1193 (2027-01-01): ")  # from v1.1193 (row REG2)
+    assert line[-10].startswith("- v1.1194 (2027-01-01): ")  # from v1.1194 (row EXCL2)
+    assert line[-9].startswith("- v1.1195 (2027-01-01): ")  # from v1.1195 (row RL1)
+    assert line[-8].startswith("- v1.1196 (2027-01-01): ")  # from v1.1196 (row WFSTEP1)
+    assert line[-7].startswith("- v1.1197 (2027-01-01): ")  # from v1.1197 (row PROMEX1)
+    assert line[-6].startswith("- v1.1198 (2027-01-02): ")  # from v1.1198 (row PROMCOMB1)
+    assert line[-5].startswith("- v1.1199 (2027-01-02): ")  # from v1.1199 (row RL2)
+    assert line[-4].startswith("- v1.1200 (2027-01-02): ")  # from v1.1200 (row STATSKEY1)
+    assert line[-3].startswith("- v1.1201 (2027-01-02): ")  # from v1.1201 (row SESS4)
+    assert line[-2].startswith("- v1.1202 (2027-01-02): ")  # from v1.1202 (row REG4)
+    assert line[-1].startswith("- v1.1203 (2027-01-02): ")  # from v1.1203 (row CAL2)
     assert sum(x.startswith("- v1.1180 ") for x in line) == 1
     assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
     status = _lines()[2]
-    assert status.startswith("Status: v1.1202, 2027-01-02 (v1.1202, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1203, 2027-01-02 (v1.1203, ")  # the newest version leads (each version moves this pin)
     assert "(row SHOWN11); v1.1180, " not in status and CLAUSE not in status  # from v1.1185 (row COMPTOK1), whose clause pushed v1.1180's off
-    assert status.endswith("(row PROMCOMB1)" + END) and "(row PAIRC1)" not in status and "; v1.1175, " not in status  # from v1.1202 (row REG4)
+    assert status.endswith("(row RL2)" + END) and "(row PAIRC1)" not in status and "; v1.1175, " not in status  # from v1.1203 (row CAL2)
     assert "; v1.1176, " not in status and "(row EST2)" not in status  # from v1.1181 (row SHOWN11)
     assert "; v1.1177, " not in status and "(row OVF1)" not in status  # from v1.1182 (row SHOWN12)
     assert "; v1.1178, " not in status and "(row SHOWN2)" not in status  # from v1.1183 (row SHOWN13)
@@ -354,4 +356,5 @@ def test_the_changelog_holds_v1_1180_and_its_clause_has_left_the_status_line():
     assert "; v1.1195, " not in status and "(row RL1)" not in status  # from v1.1200 (row STATSKEY1)
     assert "; v1.1196, " not in status and "(row WFSTEP1)" not in status  # from v1.1201 (row SESS4)
     assert "; v1.1197, " not in status and "(row PROMEX1)" not in status  # from v1.1202 (row REG4)
+    assert "; v1.1198, " not in status and "(row PROMCOMB1)" not in status  # from v1.1203 (row CAL2)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000

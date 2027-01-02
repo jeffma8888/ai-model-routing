@@ -199,9 +199,10 @@ def test_load_takes_a_key_the_rule_allows(tmp_path, model):
                                  {"task": "t", "model": "m/x\t", "prediction": "a", "gold": "a", "item": "i"},
                                  {"task": "t", "model": "m/x ", "correct": True, "item": "i", "rerun": 0},
                                  {"task": "t", "model": "m/x ", "correct": True, "item": "i", "rerun": 1}])
-def test_calibrate_from_results_refuses_a_padded_model_in_adds_words(row):
+def test_calibrate_from_results_refuses_a_padded_model_naming_the_row(row):
+    # named test_calibrate_from_results_refuses_a_padded_model_in_adds_words until v1.1203 (row CAL2), which names the row (4.3 v1.1203)
     assert _refused(lambda: calibrate_from_results([{"task": "t", "model": "m/x", "correct": True}, row])) == \
-        WORDS + repr(row["model"])
+        "'model' " + WORDS[len("model_id "):] + repr(row["model"]) + ": " + repr(row)
 
 
 def test_calibrate_from_results_counts_a_model_in_the_form_as_before():
@@ -210,17 +211,21 @@ def test_calibrate_from_results_counts_a_model_in_the_form_as_before():
     assert stats.items() == [(("t", "m/ x"), (0, 1)), (("t", "m/x"), (1, 1)), (("t@hard", "m/x"), (1, 1))]
 
 
-def test_a_padded_cascade_or_procedure_row_keeps_calibrate_from_results_own_checks():
+def test_a_padded_cascade_or_procedure_row_is_refused_naming_the_row_before_its_own_checks():
+    # named test_a_padded_cascade_or_procedure_row_keeps_calibrate_from_results_own_checks until v1.1203 (row CAL2),
+    # which checks the model right after it is read, before the escalated and cost_usd checks (4.3 v1.1203)
     row = {"task": "t", "model": "proc:x ", "correct": True}
-    assert _refused(lambda: calibrate_from_results([row])) == \
-        f"a procedure row needs 'cost_usd', a finite number >= 0: {row!r}"
+    assert _refused(lambda: calibrate_from_results([row])) == f"'model' {WORDS[len('model_id '):]}'proc:x ': {row!r}"
     row = {"task": "t", "model": CHEAP + ">" + STRONG + " ", "correct": True}
-    assert _refused(lambda: calibrate_from_results([row])) == f"a cascade row needs 'escalated' true or false: {row!r}"
+    assert _refused(lambda: calibrate_from_results([row])) == \
+        f"'model' {WORDS[len('model_id '):]}{row['model']!r}: {row!r}"
 
 
-def test_item_outcomes_refuses_a_padded_model_in_adds_words():
+def test_item_outcomes_refuses_a_padded_model_naming_the_row():
+    # named test_item_outcomes_refuses_a_padded_model_in_adds_words until v1.1203 (row CAL2), which names the row (4.3 v1.1203)
     row = {"task": "t", "model": "m/x ", "item": "i", "correct": True}
-    assert _refused(lambda: item_outcomes([row], dataset_sha256="0" * 64)) == WORDS + "'m/x '"
+    assert _refused(lambda: item_outcomes([row], dataset_sha256="0" * 64)) == \
+        "'model' " + WORDS[len("model_id "):] + "'m/x ': " + repr(row)
 
 
 @pytest.mark.parametrize("outcomes", [False, True], ids=["results", "outcomes"])
@@ -234,7 +239,9 @@ def test_calibrate_refuses_a_padded_model_on_one_error_line_and_writes_no_file(t
         argv += ["--outcomes", str(tmp_path / "o.jsonl")]
     assert main(argv) == 2
     out, err = capsys.readouterr()
-    assert out == "" and err == "error: " + WORDS + "'m/x '\n"
+    row = {"task": "t", "model": "m/x ", "correct": True, "item": "b"}
+    # from v1.1203 (row CAL2): v1.1203's words, naming the row
+    assert out == "" and err == "error: 'model' " + WORDS[len("model_id "):] + "'m/x ': " + repr(row) + "\n"
     assert sorted(p.name for p in tmp_path.iterdir()) == ["r.jsonl"]
 
 
@@ -267,7 +274,8 @@ def test_the_code_checks_the_model_by_its_own_helper():
     assert _refused(lambda: stats_module._check_model_key(CHEAP + " ")) == WORDS + "'fiction/cheap '"
     assert _refused(lambda: stats_module._check_model_key("")) == OLD_WORDS + "''"
     source = inspect.getsource(stats_module._check_model_key)
-    assert source.count('_check_key("model_id", value)') == 1
+    assert source.count('_check_key(name, value)') == 1  # from v1.1203 (row CAL2): the name its words lead with
+    assert inspect.signature(stats_module._check_model_key).parameters["name"].default == "model_id"
     assert source.count("if value != value.strip():  # DESIGN 4.3 v1.1200") == 1
     add = inspect.getsource(Stats.add)
     assert add.count("_check_model_key(model_id)") == 1 and '_check_key("model_id", model_id)' not in add
@@ -289,9 +297,10 @@ def test_the_package_keeps_its_names_and_readme_s_package_line_stays():
     assert len(model_routing.__all__) == 93 and "_check_model_key" not in model_routing.__all__
     from test_session_route_v1_1201 import ADDED_V1_1201  # v1.1201 (row SESS4): 5 lines, all router.py
     from test_price_ceiling_v1_1202 import ADDED_V1_1202  # v1.1202 (row REG4): 16 lines, all registry.py
-    assert package_lines(ROOT / "model_routing") - ADDED_V1_1201 - ADDED_V1_1202 == 15_599 + ADDED_V1_1200 == 15_611  # from v1.1201 (row SESS4) and v1.1202 (row REG4), the count less their lines (row L44)
+    from test_calibrate_row_keys_v1_1203 import ADDED_V1_1203  # v1.1203 (row CAL2): 8 lines, all stats.py
+    assert package_lines(ROOT / "model_routing") - ADDED_V1_1201 - ADDED_V1_1202 - ADDED_V1_1203 == 15_599 + ADDED_V1_1200 == 15_611  # from v1.1201 (row SESS4), v1.1202 (row REG4) and v1.1203 (row CAL2), the count less their lines (row L44)
     lines = (ROOT / "model_routing" / "stats.py").read_text(encoding="utf-8").split("\n")
-    assert len(lines) - 1 == 1563 + ADDED_V1_1200  # stats.py already holds lines past 120, so only the new ones:
+    assert len(lines) - 1 - ADDED_V1_1203 == 1563 + ADDED_V1_1200  # less v1.1203's (row CAL2); stats.py already holds lines past 120, so only the new ones:
     assert all(len(x) <= 120 for x in lines if "v1.1200" in x or "_check_model_key" in x)
     assert "about 16,000 lines" in README.read_text(encoding="utf-8").split("\n")[4]
 
@@ -305,12 +314,13 @@ def _block():
     return lines, at, end
 
 
-def test_the_block_follows_v1_1183_s_and_ends_4_3():
+def test_the_block_follows_v1_1183_s_and_v1_1203_s_follows_it():
+    # named test_the_block_follows_v1_1183_s_and_ends_4_3 until v1.1203 (row CAL2), whose block follows it
     lines, at, end = _block()
     start = max(i for i in range(at) if lines[i].startswith("- v1.1183 every refusal of router.py, "))
     assert all(x.startswith("  - ") for x in lines[start + 1:at]) and at - start == 10
     assert lines[at - 1].startswith("  - Tests (tests/test_shown_package_v1_1183.py): ")
-    assert lines[end] == "" and lines[end + 1].startswith("### 4.4 Priors")
+    assert lines[end].startswith("- v1.1203 a results row's `task` and `model` checked where they are read (row CAL2, ")  # from v1.1203 (row CAL2)
     head = max(i for i in range(at) if lines[i].startswith("### "))
     assert lines[head] == "### 4.3 Quality statistics (`stats.py`)"
     assert [x.split(":", 1)[0] for x in lines[at + 1:end]] == [
@@ -359,14 +369,21 @@ RESTATED = [
     ("  - Keys: `parse_cascade_id` builds a `Cascade` ", "is still taken by `Stats`, as `Registry.load` still keeps a "
      "padded `id`, row REG2 (to v1.1199, `Registry.load` refusing a padded `id` from 4.1 v1.1193; from v1.1200 "
      "`Stats.add` and `Stats.load` refuse a key with white space at either end, one that holds `>` included, in 4.3 "
-     "v1.1200's words before any cascade check, and so does `calibrate_from_results` through `.add`, while "
+     "v1.1200's words before any cascade check, and so does `calibrate_from_results` through `.add` (from v1.1203 in "
+     "4.3 v1.1203's words, naming the row, right after it reads the row's `model`; restated at v1.1203, row CAL2), "  # from v1.1203 (row CAL2)
+     "while "
      "`outcomes_from_rows` and `evaluate` keep their words; " + MARK + ")."),
     ("  - Tests (tests/test_cascade_models_v1_1127.py): ", "and a padded model key still taken by `Stats.add` "
      "(to v1.1199; from v1.1200 it is refused, 4.3 v1.1200; " + MARK + ");"),
     ("  - v1.1095 the rule: ", "restated at v1.1132, row STKEY2) (from v1.1200 so is a key whose model part has it, "
-     "4.3 v1.1200; " + MARK + "). Not a breaking change by the Engineering rule"),
+     "4.3 v1.1200; " + MARK + ") (from v1.1203 `calibrate_from_results` refuses a results row whose `task` or "
+     "`model` is padded in 4.3 v1.1203's words, naming the row, 4.3 v1.1203; restated at v1.1203, row CAL2). Not a "  # from v1.1203 (row CAL2)
+     "breaking change by the Engineering rule"),
     ("  - v1.1095 other writers: ", "naming the row and refusing a padded value are row CAL2's (from v1.1200 a padded "
-     "`model` is refused in `.add`'s words, naming no row, 4.3 v1.1200; " + MARK + ")."),
+     "`model` is refused in `.add`'s words, naming no row, 4.3 v1.1200; " + MARK + ") (from v1.1203 "
+     "`calibrate_from_results` checks both keys itself right after it reads them, in `.add`'s form, so each such row, "
+     "one whose `task` or `model` is a JSON array or object with a string `item` or without one included, is refused "
+     "in 4.3 v1.1203's words, naming the row, 4.3 v1.1203; restated at v1.1203, row CAL2)."),  # from v1.1203 (row CAL2)
     ("  - v1.1095 code and tests: ", "restated at v1.1132, row STKEY2) (to v1.1199; from v1.1200 a padded model key "
      "is refused too, 4.3 v1.1200; " + MARK + "); a `str` subclass refused as task or model"),
     ("  - v1.1132 the rule: ", "so a padded model key is still taken, row REG2 (to v1.1199; from v1.1200 it is "
@@ -406,16 +423,18 @@ def test_the_changelog_holds_v1_1200_and_its_clause_comes_second_in_the_status_l
     # named test_the_changelog_ends_with_v1_1200_and_the_status_line_leads_with_it until v1.1201 (row SESS4),
     # whose line follows it and whose clause leads
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-3] == LINE
-    assert line[-4].startswith("- v1.1199 (2027-01-02): ")
-    assert line[-2].startswith("- v1.1201 (2027-01-02): ")  # from v1.1201 (row SESS4)
-    assert line[-1].startswith("- v1.1202 (2027-01-02): ")  # from v1.1202 (row REG4)
+    assert line[-4] == LINE
+    assert line[-5].startswith("- v1.1199 (2027-01-02): ")
+    assert line[-3].startswith("- v1.1201 (2027-01-02): ")  # from v1.1201 (row SESS4)
+    assert line[-2].startswith("- v1.1202 (2027-01-02): ")  # from v1.1202 (row REG4)
+    assert line[-1].startswith("- v1.1203 (2027-01-02): ")  # from v1.1203 (row CAL2)
     assert sum(x.startswith("- v1.1200 ") for x in line) == 1
     assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
     status = _lines()[2]
-    assert status.startswith("Status: v1.1202, 2027-01-02 (v1.1202, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1203, 2027-01-02 (v1.1203, ")  # the newest version leads (each version moves this pin)
     assert status.count("(row SESS4); " + CLAUSE + "; v1.1199, spec, code and tests: ") == 1  # from v1.1201 (row SESS4)
-    assert status.endswith("(row PROMCOMB1)" + END) and "(row RL1)" not in status and "; v1.1195, " not in status  # from v1.1202 (row REG4)
+    assert status.endswith("(row RL2)" + END) and "(row RL1)" not in status and "; v1.1195, " not in status  # from v1.1203 (row CAL2)
     assert "; v1.1196, " not in status and "(row WFSTEP1)" not in status  # from v1.1201 (row SESS4)
     assert "; v1.1197, " not in status and "(row PROMEX1)" not in status  # from v1.1202 (row REG4)
+    assert "; v1.1198, " not in status and "(row PROMCOMB1)" not in status  # from v1.1203 (row CAL2)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000

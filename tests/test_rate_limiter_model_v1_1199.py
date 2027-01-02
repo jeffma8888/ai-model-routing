@@ -217,7 +217,8 @@ def test_the_package_keeps_its_names_and_readme_s_package_line_stays():
     from test_stats_model_keys_v1_1200 import ADDED_V1_1200  # v1.1200 (row STATSKEY1): 12 lines, all stats.py
     from test_session_route_v1_1201 import ADDED_V1_1201  # v1.1201 (row SESS4): 5 lines, all router.py
     from test_price_ceiling_v1_1202 import ADDED_V1_1202  # v1.1202 (row REG4): 16 lines, all registry.py
-    assert package_lines(ROOT / "model_routing") - ADDED_V1_1200 - ADDED_V1_1201 - ADDED_V1_1202 == 15_594 + ADDED_V1_1199 == 15_599  # from v1.1200 (row STATSKEY1), v1.1201 (row SESS4) and v1.1202 (row REG4), the count less their lines (row L44)
+    from test_calibrate_row_keys_v1_1203 import ADDED_V1_1203  # v1.1203 (row CAL2): 8 lines, all stats.py
+    assert package_lines(ROOT / "model_routing") - ADDED_V1_1200 - ADDED_V1_1201 - ADDED_V1_1202 - ADDED_V1_1203 == 15_594 + ADDED_V1_1199 == 15_599  # from v1.1200 (row STATSKEY1), v1.1201 (row SESS4), v1.1202 (row REG4) and v1.1203 (row CAL2), the count less their lines (row L44)
     lines = (ROOT / "model_routing" / "budget.py").read_text(encoding="utf-8").split("\n")
     assert len(lines) - 1 == 690 + ADDED_V1_1199 and max(len(x) for x in lines) <= 120
     assert "about 16,000 lines" in README.read_text(encoding="utf-8").split("\n")[4]
@@ -305,22 +306,26 @@ CLAUSE = ("v1.1199, spec, code and tests: `RateLimiter.reserve`, `.reserve_all`,
           "found no window (row RL2)")
 
 
-def test_the_changelog_holds_v1_1199_and_its_clause_comes_second_in_the_status_line():
+def test_the_changelog_holds_v1_1199_and_its_clause_ends_the_status_line():
     # named test_the_changelog_ends_with_v1_1199_and_the_status_line_leads_with_it until v1.1200 (row STATSKEY1),
-    # whose line follows it and whose clause leads
+    # whose line follows it and whose clause leads, and
+    # test_the_changelog_holds_v1_1199_and_its_clause_comes_second_in_the_status_line until v1.1203 (row CAL2),
+    # whose clause made v1.1199's the line's last
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-4] == LINE
-    assert line[-5].startswith("- v1.1198 (2027-01-02): ")
-    assert line[-3].startswith("- v1.1200 (2027-01-02): ")  # from v1.1200 (row STATSKEY1)
-    assert line[-2].startswith("- v1.1201 (2027-01-02): ")  # from v1.1201 (row SESS4)
-    assert line[-1].startswith("- v1.1202 (2027-01-02): ")  # from v1.1202 (row REG4)
+    assert line[-5] == LINE
+    assert line[-6].startswith("- v1.1198 (2027-01-02): ")
+    assert line[-4].startswith("- v1.1200 (2027-01-02): ")  # from v1.1200 (row STATSKEY1)
+    assert line[-3].startswith("- v1.1201 (2027-01-02): ")  # from v1.1201 (row SESS4)
+    assert line[-2].startswith("- v1.1202 (2027-01-02): ")  # from v1.1202 (row REG4)
+    assert line[-1].startswith("- v1.1203 (2027-01-02): ")  # from v1.1203 (row CAL2)
     assert sum(x.startswith("- v1.1199 ") for x in line) == 1
     assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
     status = _lines()[2]
-    assert status.startswith("Status: v1.1202, 2027-01-02 (v1.1202, ")  # the newest version leads (each version moves this pin)
-    assert status.count("(row STATSKEY1); " + CLAUSE + "; v1.1198, spec, code and tests: ") == 1  # from v1.1200 (row STATSKEY1)
-    assert status.endswith("(row PROMCOMB1)" + END) and "(row EXCL2)" not in status and "; v1.1194, " not in status  # from v1.1202 (row REG4)
+    assert status.startswith("Status: v1.1203, 2027-01-02 (v1.1203, ")  # the newest version leads (each version moves this pin)
+    assert status.endswith("(row STATSKEY1); " + CLAUSE + END)  # from v1.1203 (row CAL2), the line's last
+    assert status.endswith("(row RL2)" + END) and "(row EXCL2)" not in status and "; v1.1194, " not in status  # from v1.1203 (row CAL2)
     assert "; v1.1195, " not in status and "(row RL1)" not in status  # from v1.1200 (row STATSKEY1)
     assert "; v1.1196, " not in status and "(row WFSTEP1)" not in status  # from v1.1201 (row SESS4)
     assert "; v1.1197, " not in status and "(row PROMEX1)" not in status  # from v1.1202 (row REG4)
+    assert "; v1.1198, " not in status and "(row PROMCOMB1)" not in status  # from v1.1203 (row CAL2)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000
