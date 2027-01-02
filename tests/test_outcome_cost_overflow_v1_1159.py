@@ -242,7 +242,10 @@ def test_load_outcomes_and_evaluate_refuse_a_token_form_cost_of_inf(tmp_path):
         {"id": CHEAP, "family": "a", "price_in": 1e300, "price_out": 1.0, "context_window": 1000},
         {"id": BEST, "family": "a", "price_in": 1.0, "price_out": 1.0, "context_window": 1000}]}), encoding="utf-8")
     code, out, err = _run(["evaluate", "--outcomes", str(path), "--registry", str(registry)])
-    assert code == 2 and out == "" and err == "error: " + TOKENS + repr(rows[2]) + "\n"
+    # from v1.1202 (row REG4) the file is refused as it loads, its price_in above 1000000, so no loaded price
+    # reaches the token-form inf refusal (4.1 v1.1202); the in-code registry above still does
+    assert code == 2 and out == "" and err.startswith(f"error: {registry}: invalid model row ")
+    assert err.endswith(": price_in must be at most 1000000 USD per 1M tokens, got 1e+300\n")
 
 
 def test_a_route_with_items_per_call_is_checked_on_the_items_share():

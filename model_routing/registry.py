@@ -623,6 +623,21 @@ def _load_regions(value) -> Tuple[str, ...]:
     return tuple(value)
 
 
+_PRICE_CEILING = 1_000_000  # USD per 1M tokens, a dollar a token: no loaded price is above it (DESIGN 4.1 v1.1202)
+_TIER_PRICES = ("price_in", "price_out", "batch_price_in", "batch_price_out")
+
+
+def _check_price_ceiling(model: "Model") -> None:
+    """Refuse a loaded row's model with a price above ``_PRICE_CEILING``, naming the first (DESIGN 4.1 v1.1202)."""
+    prices = [(name, getattr(model, name)) for name in ("price_in", "price_out") + _CACHE_PRICES + _BATCH_PRICES
+              + tuple(name for name, _, _ in _BATCH_CACHE_PRICES)]
+    prices += [(f"price_tiers[{index}].{name}", getattr(tier, name))
+               for index, tier in enumerate(model.price_tiers) for name in _TIER_PRICES]
+    for name, value in prices:
+        if value is not None and value > _PRICE_CEILING:
+            raise ValueError(f"{name} must be at most 1000000 USD per 1M tokens, got {_shown(value)}")
+
+
 def _load_prices(row) -> Tuple[str, float, float]:
     """A models.json row's basis and prices: list prices as the row holds them, which ``Model`` checks (DESIGN 4.1
     v1.976), or ones derived from its hour (4.1 v1.581)."""
@@ -800,6 +815,7 @@ class Registry:
                     batch_price_cached_in=row.get("batch_price_cached_in"),  # DESIGN 4.1 v1.806: as is, so "0.1" raises
                     batch_price_cache_write=row.get("batch_price_cache_write"),
                 )
+                _check_price_ceiling(base)  # DESIGN 4.1 v1.1202: once built, so each price's form check comes first
                 if "@" in base.id:
                     raise ValueError("a row id must not hold '@', which joins a model and "
                                      "its variant (DESIGN 4.1 v1.572)")

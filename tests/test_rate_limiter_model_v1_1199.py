@@ -216,7 +216,8 @@ def test_the_package_keeps_its_names_and_readme_s_package_line_stays():
     assert len(model_routing.__all__) == 93
     from test_stats_model_keys_v1_1200 import ADDED_V1_1200  # v1.1200 (row STATSKEY1): 12 lines, all stats.py
     from test_session_route_v1_1201 import ADDED_V1_1201  # v1.1201 (row SESS4): 5 lines, all router.py
-    assert package_lines(ROOT / "model_routing") - ADDED_V1_1200 - ADDED_V1_1201 == 15_594 + ADDED_V1_1199 == 15_599  # from v1.1200 (row STATSKEY1) and v1.1201 (row SESS4), the count less their lines (row L44)
+    from test_price_ceiling_v1_1202 import ADDED_V1_1202  # v1.1202 (row REG4): 16 lines, all registry.py
+    assert package_lines(ROOT / "model_routing") - ADDED_V1_1200 - ADDED_V1_1201 - ADDED_V1_1202 == 15_594 + ADDED_V1_1199 == 15_599  # from v1.1200 (row STATSKEY1), v1.1201 (row SESS4) and v1.1202 (row REG4), the count less their lines (row L44)
     lines = (ROOT / "model_routing" / "budget.py").read_text(encoding="utf-8").split("\n")
     assert len(lines) - 1 == 690 + ADDED_V1_1199 and max(len(x) for x in lines) <= 120
     assert "about 16,000 lines" in README.read_text(encoding="utf-8").split("\n")[4]

@@ -237,7 +237,8 @@ def test_the_docstrings_name_the_rule():
 
 def test_the_package_keeps_its_names_and_readme_s_package_line_stays():
     assert len(model_routing.__all__) == 93
-    assert package_lines(ROOT / "model_routing") == 15_611 + ADDED_V1_1201 == 15_616  # rounds to 16,000 (row L44)
+    from test_price_ceiling_v1_1202 import ADDED_V1_1202  # v1.1202 (row REG4): 16 lines, all registry.py
+    assert package_lines(ROOT / "model_routing") - ADDED_V1_1202 == 15_611 + ADDED_V1_1201 == 15_616  # from v1.1202 (row REG4), the count less its lines (row L44)
     lines = (ROOT / "model_routing" / "router.py").read_text(encoding="utf-8").split("\n")
     assert len(lines) - 1 == 1502 + ADDED_V1_1201
     assert all(len(x) <= 120 for x in lines if "v1.1201" in x)
