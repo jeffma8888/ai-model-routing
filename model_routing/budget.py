@@ -490,7 +490,8 @@ class RateLimiter:
     ``close`` closes a model until a clock time, a reservation of it refused until then, as a caller does when
     its provider answers 429 (4.6 v1.811). :meth:`reserve_all` reserves several models at once, all or none, as a
     pair's root and leaf need (4.6 v1.816). From 4.6 v1.1195 a ``limits`` key with white space at either end is
-    refused, the form 4.1 v1.1193 gives a model's ``id``.
+    refused, the form 4.1 v1.1193 gives a model's ``id``. From 4.6 v1.1199 :meth:`reserve`, :meth:`reserve_all`,
+    :meth:`close` and :meth:`counts` refuse a ``model`` with white space at either end too.
     """
 
     def __init__(self, limits: Mapping[str, Mapping[str, int]], batch_share: float = 0.5,
@@ -579,8 +580,7 @@ class RateLimiter:
         A model closes in the window it counts in, under ``from_registry`` its ``base_id``'s whether or not it
         states a limit, and any other ID under itself, which the models whose ``base_id`` it is share;
         ``reserve`` refuses it until the end (DESIGN 4.6 v1.811)."""
-        if not isinstance(model, str):
-            raise ValueError(f"model must be a str, got {_shown(model)}")
+        self._checked_model(model)
         if seconds is not None and (not _real(seconds) or seconds < 0):
             raise ValueError(f"seconds must be None or a finite number of at least 0, got {_shown(seconds)}")
         # an int is compared as it is, so one too large for a float is capped, never converted first
@@ -607,9 +607,15 @@ class RateLimiter:
         return None
 
     @staticmethod
-    def _checked(model, tokens) -> None:
+    def _checked_model(model) -> None:
         if not isinstance(model, str):
             raise ValueError(f"model must be a str, got {_shown(model)}")
+        if model != model.strip():  # DESIGN 4.6 v1.1199: v1.1195's form for a limits key
+            raise ValueError(f"model must be a str with no white space at either end, got {_shown(model)}")
+
+    @staticmethod
+    def _checked(model, tokens) -> None:
+        RateLimiter._checked_model(model)
         if not _count(tokens) or tokens < 0:
             raise ValueError(f"tokens must be an int >= 0, got {_shown(tokens)}")
 
@@ -680,8 +686,7 @@ class RateLimiter:
         return None
 
     def counts(self, model: str) -> Dict[str, int]:
-        if not isinstance(model, str):
-            raise ValueError(f"model must be a str, got {_shown(model)}")
+        self._checked_model(model)
         key = self._keys.get(model)
         if key is None:
             raise ValueError(f"no limits for model {_shown(model)}")

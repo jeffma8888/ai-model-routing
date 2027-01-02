@@ -342,7 +342,8 @@ def test_the_package_keeps_its_names_and_readme_s_package_line_stays():
     from test_workflow_step_route_v1_1196 import ADDED_V1_1196  # v1.1196 (row WFSTEP1): 7 lines, all stats.py
     from test_promote_exclude_v1_1197 import ADDED_V1_1197  # v1.1197 (row PROMEX1): 2 lines, all cli.py
     from test_promote_combination_v1_1198 import ADDED_V1_1198  # v1.1198 (row PROMCOMB1): 5 lines, all cli.py
-    assert package_lines(ROOT / "model_routing") - ADDED_V1_1194 - ADDED_V1_1195 - ADDED_V1_1196 - ADDED_V1_1197 - ADDED_V1_1198 == 15_551 + ADDED_V1_1193 == 15_571  # from v1.1194 (row EXCL2), v1.1195 (row RL1), v1.1196 (row WFSTEP1), v1.1197 (row PROMEX1) and v1.1198 (row PROMCOMB1), the count less their lines (row L44)
+    from test_rate_limiter_model_v1_1199 import ADDED_V1_1199  # v1.1199 (row RL2): 5 lines, all budget.py
+    assert package_lines(ROOT / "model_routing") - ADDED_V1_1194 - ADDED_V1_1195 - ADDED_V1_1196 - ADDED_V1_1197 - ADDED_V1_1198 - ADDED_V1_1199 == 15_551 + ADDED_V1_1193 == 15_571  # from v1.1194 (row EXCL2), v1.1195 (row RL1), v1.1196 (row WFSTEP1), v1.1197 (row PROMEX1), v1.1198 (row PROMCOMB1) and v1.1199 (row RL2), the count less their lines (row L44)
     assert (ROOT / "model_routing" / "registry.py").read_bytes().count(b"\n") == 841 + 7
     assert (ROOT / "model_routing" / "router.py").read_bytes().count(b"\n") - ADDED_V1_1194 == 1484 + 13  # from v1.1194 (row EXCL2)
     assert "about 16,000 lines" in README.read_text(encoding="utf-8").split("\n")[4]

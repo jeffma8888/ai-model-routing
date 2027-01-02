@@ -153,7 +153,8 @@ def test_the_docstring_names_the_rule():
 
 def test_the_package_keeps_its_names_and_readme_s_package_line_stays():
     assert len(model_routing.__all__) == 93
-    assert package_lines(ROOT / "model_routing") == 15_589 + ADDED_V1_1198 == 15_594  # rounds to 16,000 (row L44)
+    from test_rate_limiter_model_v1_1199 import ADDED_V1_1199  # v1.1199 (row RL2): 5 lines, all budget.py
+    assert package_lines(ROOT / "model_routing") - ADDED_V1_1199 == 15_589 + ADDED_V1_1198 == 15_594  # from v1.1199 (row RL2), the count less its lines (row L44)
     assert (ROOT / "model_routing" / "cli.py").read_bytes().count(b"\n") == 2635 + ADDED_V1_1198
     assert "about 16,000 lines" in README.read_text(encoding="utf-8").split("\n")[4]
 

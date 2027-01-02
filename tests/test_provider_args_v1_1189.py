@@ -235,7 +235,8 @@ def test_readme_s_package_line_says_about_16_000_lines_and_v1_1188_s_bytes_are_o
     from test_workflow_step_route_v1_1196 import ADDED_V1_1196  # v1.1196 (row WFSTEP1): 7 lines, all stats.py
     from test_promote_exclude_v1_1197 import ADDED_V1_1197  # v1.1197 (row PROMEX1): 2 lines, all cli.py
     from test_promote_combination_v1_1198 import ADDED_V1_1198  # v1.1198 (row PROMCOMB1): 5 lines, all cli.py
-    assert package_lines(ROOT / "model_routing") - ADDED_V1_1190 - ADDED_V1_1191 - ADDED_V1_1193 - ADDED_V1_1194 - ADDED_V1_1195 - ADDED_V1_1196 - ADDED_V1_1197 - ADDED_V1_1198 == 15_499 + ADDED_V1_1189 == 15_543  # from v1.1190 (row IDX1), v1.1191 (row IDX2), v1.1193 (row REG2), v1.1194 (row EXCL2), v1.1195 (row RL1), v1.1196 (row WFSTEP1), v1.1197 (row PROMEX1) and v1.1198 (row PROMCOMB1), the count less their lines (row L44)
+    from test_rate_limiter_model_v1_1199 import ADDED_V1_1199  # v1.1199 (row RL2): 5 lines, all budget.py
+    assert package_lines(ROOT / "model_routing") - ADDED_V1_1190 - ADDED_V1_1191 - ADDED_V1_1193 - ADDED_V1_1194 - ADDED_V1_1195 - ADDED_V1_1196 - ADDED_V1_1197 - ADDED_V1_1198 - ADDED_V1_1199 == 15_499 + ADDED_V1_1189 == 15_543  # from v1.1190 (row IDX1), v1.1191 (row IDX2), v1.1193 (row REG2), v1.1194 (row EXCL2), v1.1195 (row RL1), v1.1196 (row WFSTEP1), v1.1197 (row PROMEX1), v1.1198 (row PROMCOMB1) and v1.1199 (row RL2), the count less their lines (row L44)
     assert (ROOT / "model_routing" / "providers.py").read_bytes().count(b"\n") == 513 + ADDED_V1_1189
     assert PACKAGE_LINE_V1_1189 == "- Python 3.10+, standard library only, about 16,000 lines you can read in an afternoon\n"
     assert text.split("\n")[4] + "\n" == PACKAGE_LINE_V1_1189 and PACKAGE_LINE_V1_1075 not in text
