@@ -400,13 +400,18 @@ CLAUSE = ("v1.1200, spec, code and tests: `Stats.add` and `Stats.load` refuse a 
           "(row STATSKEY1)")
 
 
-def test_the_changelog_ends_with_v1_1200_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_1200_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_1200_and_the_status_line_leads_with_it until v1.1201 (row SESS4),
+    # whose line follows it and whose clause leads
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-1] == LINE
-    assert line[-2].startswith("- v1.1199 (2027-01-02): ")
+    assert line[-2] == LINE
+    assert line[-3].startswith("- v1.1199 (2027-01-02): ")
+    assert line[-1].startswith("- v1.1201 (2027-01-02): ")  # from v1.1201 (row SESS4)
     assert sum(x.startswith("- v1.1200 ") for x in line) == 1
     assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
     status = _lines()[2]
-    assert status.startswith("Status: v1.1200, 2027-01-02 (" + CLAUSE + "; v1.1199, spec, code and tests: ")
-    assert status.endswith("(row WFSTEP1)" + END) and "(row RL1)" not in status and "; v1.1195, " not in status
+    assert status.startswith("Status: v1.1201, 2027-01-02 (v1.1201, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row SESS4); " + CLAUSE + "; v1.1199, spec, code and tests: ") == 1  # from v1.1201 (row SESS4)
+    assert status.endswith("(row PROMEX1)" + END) and "(row RL1)" not in status and "; v1.1195, " not in status  # from v1.1201 (row SESS4)
+    assert "; v1.1196, " not in status and "(row WFSTEP1)" not in status  # from v1.1201 (row SESS4)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000

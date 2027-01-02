@@ -101,17 +101,17 @@ def test_the_changelog_holds_v1_1059_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_1059_and_its_clause_ends_the_status_line until v1.1064 (row NUM1b),
     # whose clause pushed v1.1059's off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-142] == LINE
-    assert changelog[-143].startswith("- v1.1058 (2026-12-20): ")
-    assert changelog[-141].startswith("- v1.1060 (2026-12-20): ")  # from v1.1060 (row JSON5)
+    assert changelog[-143] == LINE
+    assert changelog[-144].startswith("- v1.1058 (2026-12-20): ")
+    assert changelog[-142].startswith("- v1.1060 (2026-12-20): ")  # from v1.1060 (row JSON5)
     assert sum(x.startswith("- v1.1059 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     assert " bytes" not in LINE  # a CHANGELOG line holds no byte count (15 v1.361)
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1200, 2027-01-02 (v1.1200, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1201, 2027-01-02 (v1.1201, ")  # the newest version leads (each version moves this pin)
     assert CLAUSE not in status and "; v1.1059, " not in status and "(row JSON4a)" not in status  # from v1.1064 (row NUM1b)
     assert "; v1.1058, " not in status and "(row JSON4)" not in status  # from v1.1063 (row NUM1a)
-    assert status.endswith(" (row WFSTEP1)" + END)  # from v1.1200 (row STATSKEY1)
+    assert status.endswith(" (row PROMEX1)" + END)  # from v1.1201 (row SESS4)
     assert "; v1.1054, " not in status and "(row ARGS6b)" not in status
     assert "; v1.1055, " not in status and "(row SAME2)" not in status  # from v1.1060 (row JSON5)
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000

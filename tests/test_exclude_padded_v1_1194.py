@@ -362,10 +362,12 @@ def _block():
     return lines, at, end
 
 
-def test_the_block_ends_5_2_after_v1_1091s():
+def test_the_block_follows_v1_1091s_and_v1_1201_s_follows_it():
+    # named test_the_block_ends_5_2_after_v1_1091s until v1.1201 (row SESS4), whose block follows it and ends 5.2
     lines, at, end = _block()
     assert lines[at - 1].startswith("  - Tests (tests/test_router_exclude_v1_1091.py): ")
-    assert lines[end] == "### 5.3 Choosing"
+    assert lines[end].startswith("- v1.1201 a `session_route` with no white space at either end (row SESS4, ")
+    assert lines[end + 9] == "### 5.3 Choosing"  # from v1.1201 (row SESS4), its nine lines
     head = max(i for i in range(at) if lines[i].startswith("### "))
     assert lines[head].startswith("### 5.2 ")
     assert [x.split(":", 1)[0] for x in lines[at + 1:end]] == [
@@ -446,24 +448,26 @@ def test_the_changelog_holds_v1_1194_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_1194_and_its_clause_ends_the_status_line until v1.1199 (row RL2),
     # whose clause pushed v1.1194's off
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-7] == LINE
-    assert line[-8].startswith("- v1.1193 (2027-01-01): ")
-    assert line[-6].startswith("- v1.1195 (2027-01-01): ")  # from v1.1195 (row RL1)
-    assert line[-5].startswith("- v1.1196 (2027-01-01): ")  # from v1.1196 (row WFSTEP1)
-    assert line[-4].startswith("- v1.1197 (2027-01-01): ")  # from v1.1197 (row PROMEX1)
-    assert line[-3].startswith("- v1.1198 (2027-01-02): ")  # from v1.1198 (row PROMCOMB1)
-    assert line[-2].startswith("- v1.1199 (2027-01-02): ")  # from v1.1199 (row RL2)
-    assert line[-1].startswith("- v1.1200 (2027-01-02): ")  # from v1.1200 (row STATSKEY1)
+    assert line[-8] == LINE
+    assert line[-9].startswith("- v1.1193 (2027-01-01): ")
+    assert line[-7].startswith("- v1.1195 (2027-01-01): ")  # from v1.1195 (row RL1)
+    assert line[-6].startswith("- v1.1196 (2027-01-01): ")  # from v1.1196 (row WFSTEP1)
+    assert line[-5].startswith("- v1.1197 (2027-01-01): ")  # from v1.1197 (row PROMEX1)
+    assert line[-4].startswith("- v1.1198 (2027-01-02): ")  # from v1.1198 (row PROMCOMB1)
+    assert line[-3].startswith("- v1.1199 (2027-01-02): ")  # from v1.1199 (row RL2)
+    assert line[-2].startswith("- v1.1200 (2027-01-02): ")  # from v1.1200 (row STATSKEY1)
+    assert line[-1].startswith("- v1.1201 (2027-01-02): ")  # from v1.1201 (row SESS4)
     assert sum(x.startswith("- v1.1194 ") for x in line) == 1
     assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
     status = _lines()[2]
-    assert status.startswith("Status: v1.1200, 2027-01-02 (v1.1200, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1201, 2027-01-02 (v1.1201, ")  # the newest version leads (each version moves this pin)
     assert "(row RL1); v1.1194, " not in status and CLAUSE not in status  # from v1.1199 (row RL2), whose clause pushed v1.1194's off
-    assert status.endswith("(row WFSTEP1)" + END) and "(row PROV1)" not in status and "; v1.1189, " not in status  # from v1.1200 (row STATSKEY1)
+    assert status.endswith("(row PROMEX1)" + END) and "(row PROV1)" not in status and "; v1.1189, " not in status  # from v1.1201 (row SESS4)
     assert "; v1.1190, " not in status and "(row IDX1)" not in status  # from v1.1195 (row RL1)
     assert "; v1.1191, " not in status and "(row IDX2)" not in status  # from v1.1196 (row WFSTEP1)
     assert "; v1.1192, " not in status and "(row IDX3)" not in status  # from v1.1197 (row PROMEX1)
     assert "; v1.1193, " not in status and "(row REG2)" not in status  # from v1.1198 (row PROMCOMB1)
     assert "; v1.1194, " not in status and "(row EXCL2)" not in status  # from v1.1199 (row RL2)
     assert "; v1.1195, " not in status and "(row RL1)" not in status  # from v1.1200 (row STATSKEY1)
+    assert "; v1.1196, " not in status and "(row WFSTEP1)" not in status  # from v1.1201 (row SESS4)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000
