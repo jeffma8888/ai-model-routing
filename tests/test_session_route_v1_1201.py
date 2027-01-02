@@ -185,12 +185,25 @@ def _files(tmp_path):
 
 
 @pytest.mark.parametrize("warm", [["--session-warm"], []])
-@pytest.mark.parametrize("route", [" " + WARM, WARM + " ", WARM + "\t"], ids=["leading", "trailing", "trailing-tab"])
+@pytest.mark.parametrize("route", PROBE, ids=BAD_IDS[:5])  # every probe route (review iter-1205 nit 2)
 def test_select_refuses_a_padded_session_route_on_one_error_line(tmp_path, capsys, route, warm):
     code = main(["select", "t", "--session-route", route, *warm] + _files(tmp_path), today=date(2026, 1, 1))
     captured = capsys.readouterr()
     assert (code, captured.out) == (2, "")
     assert captured.err == "error: " + WORDS + repr(route) + "\n"
+
+
+def test_a_padded_route_beside_a_missing_registry_gives_the_files_error(tmp_path, capsys):
+    # review iter-1205 should-fix 3: select refuses the route after the files are read (DESIGN 5.2 v1.1201)
+    paths = _files(tmp_path)
+    assert paths[0] == "--registry"
+    paths[1] = str(tmp_path / "nope.json")
+    argv = ["select", "t", "--session-route", " " + WARM, "--session-warm"] + paths
+    code = main(argv, today=date(2026, 1, 1))
+    captured = capsys.readouterr()
+    assert (code, captured.out) == (2, "")
+    assert captured.err.startswith("error: ") and captured.err.count("\n") == 1
+    assert "nope.json" in captured.err and "session_route" not in captured.err
 
 
 def test_select_keeps_a_route_in_the_form_warm(tmp_path, capsys):
@@ -266,7 +279,9 @@ def test_the_block_states_the_probe_and_the_words_the_code_gives():
                   "names the route, where v1.1200 named `session_warm`",
                   "a `str` subclass is read by its own `strip`", "keeps its 93 names",
                   "one `error:` line naming `session_route`, exit 2 and nothing on stdout, after the files are read",
-                  "so no executor call meets the refusal"):
+                  "so no executor call meets the refusal",
+                  "and 10 v1.703's Order of checks item a last sentence saying such a ROUTE is refused by "
+                  "`select` after the files are read, each sentence marked (" + MARK + ")."):
         assert words in text, words
     assert _refused(lambda: _router().select("t", session_route=" " + WARM)) == WORDS + "' fiction/warm'"
 
@@ -277,10 +292,14 @@ RESTATED = [
      "v1.1201 below; " + MARK + "), and "),
     ("  - Not in this version: a padded `RateLimiter` key, `session_route`, ", "From 5.2 v1.1201 a padded "
      "`session_route` is refused, naming it (" + MARK + ")."),
+    ("  - Order of checks, each failing one exiting 2 with nothing on stdout: an empty ROUTE", "From 5.2 v1.1201 "
+     "a ROUTE with white space at either end is refused by `select`, after the files are read, on one `error:` "
+     "line naming `session_route` (" + MARK + ")."),  # review iter-1205 should-fix 1
 ]
 
 
-@pytest.mark.parametrize("prefix,words", RESTATED, ids=["v1_695", "v1_1193_not_in_this_version"])
+@pytest.mark.parametrize("prefix,words", RESTATED, ids=["v1_695", "v1_1193_not_in_this_version",
+                                                         "v1_703_order_of_checks"])
 def test_each_restated_item_is_marked(prefix, words):
     [line] = [x for x in _lines() if x.startswith(prefix)]
     assert line.count(words) == 1 and line.count(MARK) == 1
@@ -292,8 +311,14 @@ def test_the_v1_1193_item_ends_with_v1_1201s_sentence():
                          "RL1). From 5.2 v1.1201 a padded `session_route` is refused, naming it (" + MARK + ").")
 
 
-def test_the_mark_appears_four_times():
-    assert DESIGN.read_text(encoding="utf-8").count(MARK) == 4  # the two items and twice in the block's Restated item
+def test_the_v1_703_item_ends_with_v1_1201s_sentence():
+    [line] = [x for x in _lines() if x.startswith(RESTATED[2][0])]
+    assert line.endswith("only the route a session's last call ran on can be warm`. " + RESTATED[2][1])
+
+
+# named test_the_mark_appears_four_times until row SESS4 (at v1.1201, review iter-1205 should-fix 1)
+def test_the_mark_appears_five_times():
+    assert DESIGN.read_text(encoding="utf-8").count(MARK) == 5  # the three items and twice in the block's Restated item
 
 
 LINE = ("- v1.1201 (2027-01-02): spec, code and tests (5.2, row SESS4, SCOUT iter 1120 probe). `select` refuses a "
