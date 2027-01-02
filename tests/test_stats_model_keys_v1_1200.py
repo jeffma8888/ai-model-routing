@@ -287,7 +287,8 @@ def test_the_docstring_names_the_rule():
 
 def test_the_package_keeps_its_names_and_readme_s_package_line_stays():
     assert len(model_routing.__all__) == 93 and "_check_model_key" not in model_routing.__all__
-    assert package_lines(ROOT / "model_routing") == 15_599 + ADDED_V1_1200 == 15_611  # rounds to 16,000 (row L44)
+    from test_session_route_v1_1201 import ADDED_V1_1201  # v1.1201 (row SESS4): 5 lines, all router.py
+    assert package_lines(ROOT / "model_routing") - ADDED_V1_1201 == 15_599 + ADDED_V1_1200 == 15_611  # from v1.1201 (row SESS4), the count less its lines (row L44)
     lines = (ROOT / "model_routing" / "stats.py").read_text(encoding="utf-8").split("\n")
     assert len(lines) - 1 == 1563 + ADDED_V1_1200  # stats.py already holds lines past 120, so only the new ones:
     assert all(len(x) <= 120 for x in lines if "v1.1200" in x or "_check_model_key" in x)

@@ -64,9 +64,13 @@ def _check_pin(pin_route, allow_below_bar) -> None:
 
 def _check_session(session_route, session_warm) -> None:
     """The session keywords' checks, in the order DESIGN 5.2 v1.695 gives them (v1.700 dropped
-    the refusal of cascades and procedures)."""
+    the refusal of cascades and procedures). From v1.1201 a route with white space at either end is refused right
+    after the route's own check, since no model's ID has any (DESIGN 5.2 v1.1201)."""
     if session_route is not None and (not isinstance(session_route, str) or not session_route):
         raise ValueError(f"session_route must be None or a non-empty str, got {_shown(session_route)}")
+    if session_route is not None and session_route != session_route.strip():  # DESIGN 5.2 v1.1201
+        raise ValueError("session_route must be None or a non-empty str with no white space at either end, "
+                         f"got {_shown(session_route)}")
     if not isinstance(session_warm, bool):
         raise ValueError(f"session_warm must be a bool, got {_shown(session_warm)}")
     if session_warm and session_route is None:
@@ -637,7 +641,8 @@ class Router:
         registry ID equal to a cascade's ``id``, ``procedures`` that is not a list or tuple of
         ``Procedure``, two of them with one ``id`` or a registry ID equal to one's ``id``,
         a ``policy`` that is not None or a ``Policy``, a ``session_route`` that is a routed
-        cascade's or a procedure's ``id``, a ``live`` that is not a bool, an ``exclude_models`` that is a ``str`` or
+        cascade's or a procedure's ``id`` or has white space at either end (5.2 v1.1201), a ``live`` that is not a
+        bool, an ``exclude_models`` that is a ``str`` or
         ``bytes``, is no iterable or holds an item that is no non-empty ``str`` (5.2 v1.1091) or has white space at
         either end (5.2 v1.1194), and
         :class:`NoModelClearsBar` when nothing

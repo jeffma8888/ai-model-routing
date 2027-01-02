@@ -342,8 +342,9 @@ def test_the_package_keeps_its_names_and_readme_s_package_line_stays():
     from test_promote_combination_v1_1198 import ADDED_V1_1198  # v1.1198 (row PROMCOMB1): 5 lines, all cli.py
     from test_rate_limiter_model_v1_1199 import ADDED_V1_1199  # v1.1199 (row RL2): 5 lines, all budget.py
     from test_stats_model_keys_v1_1200 import ADDED_V1_1200  # v1.1200 (row STATSKEY1): 12 lines, all stats.py
-    assert package_lines(ROOT / "model_routing") - ADDED_V1_1195 - ADDED_V1_1196 - ADDED_V1_1197 - ADDED_V1_1198 - ADDED_V1_1199 - ADDED_V1_1200 == 15_571 + ADDED_V1_1194 == 15_576  # from v1.1195 (row RL1), v1.1196 (row WFSTEP1), v1.1197 (row PROMEX1), v1.1198 (row PROMCOMB1), v1.1199 (row RL2) and v1.1200 (row STATSKEY1), the count less their lines (row L44)
-    assert (ROOT / "model_routing" / "router.py").read_bytes().count(b"\n") == 1497 + ADDED_V1_1194
+    from test_session_route_v1_1201 import ADDED_V1_1201  # v1.1201 (row SESS4): 5 lines, all router.py
+    assert package_lines(ROOT / "model_routing") - ADDED_V1_1195 - ADDED_V1_1196 - ADDED_V1_1197 - ADDED_V1_1198 - ADDED_V1_1199 - ADDED_V1_1200 - ADDED_V1_1201 == 15_571 + ADDED_V1_1194 == 15_576  # from v1.1195 (row RL1), v1.1196 (row WFSTEP1), v1.1197 (row PROMEX1), v1.1198 (row PROMCOMB1), v1.1199 (row RL2), v1.1200 (row STATSKEY1) and v1.1201 (row SESS4), the count less their lines (row L44)
+    assert (ROOT / "model_routing" / "router.py").read_bytes().count(b"\n") - ADDED_V1_1201 == 1497 + ADDED_V1_1194  # from v1.1201 (row SESS4)
     assert "about 16,000 lines" in README.read_text(encoding="utf-8").split("\n")[4]
 
 
