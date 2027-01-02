@@ -2221,7 +2221,8 @@ def _promote_workflow(args) -> int:
     the screen and the rule run on the current after the pairing, and their first reason is printed as
     ``current_refused`` right after ``current``, refusing nothing. From v1.1197 the ``--exclude`` IDs are read by
     ``_exclusions``, so an empty one or one with white space at either end is refused, naming it, as
-    ``select-workflow`` refuses it."""
+    ``select-workflow`` refuses it. From v1.1198 a ``--current`` or ``--challenger`` route with white space at either
+    end is refused, naming the option, the step and the route, once both options are read and before any file is."""
     for dest in _PROMOTE_TASK_ONLY:
         if getattr(args, dest) is not None:
             raise _BadInput(f"--workflow pairs whole runs, so it takes no {_flag(dest)}")
@@ -2230,6 +2231,10 @@ def _promote_workflow(args) -> int:
     paired_promotion({}, {}, margin=args.margin, alpha=args.alpha)  # checks M and A first
     current = _combination_text("--current", args.current)
     challenger = _combination_text("--challenger", args.challenger)
+    for option, pairs in (("--current", current), ("--challenger", challenger)):  # DESIGN 10 v1.1198
+        for step, route in pairs:
+            if route != route.strip():  # as 4.8 v1.1196 tests a step route, before any file is read
+                raise _BadInput(f"{option} route {_shown(route)} of step {_shown(step)} has white space at either end")
     tasks = load_tasks(args.tasks)
     workflows = load_workflows(args.workflows, tasks)
     if args.workflow not in workflows:

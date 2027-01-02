@@ -20,7 +20,7 @@ from test_promote_exclude_v1_1197 import CHANGELOG, DESIGN, END, NO_DASH, README
 
 LEAD = "- v1.1198 `promote --workflow`'s `--current` and `--challenger` step routes with white space at either end "
 MARK = "restated at v1.1198, row PROMCOMB1"
-ADDED_V1_1198 = 6  # the lines v1.1198's code adds to model_routing/*.py, all in cli.py
+ADDED_V1_1198 = 5  # the lines v1.1198's code adds to model_routing/*.py, all in cli.py
 PADS = [NANO + " ", " " + NANO, " " + NANO + " ", NANO + "\t", "\t" + NANO, NANO + "\n", "\u00a0" + NANO,
         NANO + "\u3000"]
 PAD_IDS = ["trailing", "leading", "both", "trailing-tab", "leading-tab", "trailing-newline", "leading-nbsp",
@@ -146,7 +146,7 @@ def test_the_docstring_names_the_rule():
 
 def test_the_package_keeps_its_names_and_readme_s_package_line_stays():
     assert len(model_routing.__all__) == 93
-    assert package_lines(ROOT / "model_routing") == 15_589 + ADDED_V1_1198 == 15_595  # rounds to 16,000 (row L44)
+    assert package_lines(ROOT / "model_routing") == 15_589 + ADDED_V1_1198 == 15_594  # rounds to 16,000 (row L44)
     assert (ROOT / "model_routing" / "cli.py").read_bytes().count(b"\n") == 2635 + ADDED_V1_1198
     assert "about 16,000 lines" in README.read_text(encoding="utf-8").split("\n")[4]
 
