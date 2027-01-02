@@ -340,7 +340,8 @@ def test_the_package_keeps_its_names_and_readme_s_package_line_stays():
     from test_exclude_padded_v1_1194 import ADDED_V1_1194  # v1.1194 (row EXCL2): 5 lines, all router.py
     from test_rate_limiter_key_v1_1195 import ADDED_V1_1195  # v1.1195 (row RL1): 4 lines, all budget.py
     from test_workflow_step_route_v1_1196 import ADDED_V1_1196  # v1.1196 (row WFSTEP1): 7 lines, all stats.py
-    assert package_lines(ROOT / "model_routing") - ADDED_V1_1194 - ADDED_V1_1195 - ADDED_V1_1196 == 15_551 + ADDED_V1_1193 == 15_571  # from v1.1194 (row EXCL2), v1.1195 (row RL1) and v1.1196 (row WFSTEP1), the count less their lines (row L44)
+    from test_promote_exclude_v1_1197 import ADDED_V1_1197  # v1.1197 (row PROMEX1): 2 lines, all cli.py
+    assert package_lines(ROOT / "model_routing") - ADDED_V1_1194 - ADDED_V1_1195 - ADDED_V1_1196 - ADDED_V1_1197 == 15_551 + ADDED_V1_1193 == 15_571  # from v1.1194 (row EXCL2), v1.1195 (row RL1), v1.1196 (row WFSTEP1) and v1.1197 (row PROMEX1), the count less their lines (row L44)
     assert (ROOT / "model_routing" / "registry.py").read_bytes().count(b"\n") == 841 + 7
     assert (ROOT / "model_routing" / "router.py").read_bytes().count(b"\n") - ADDED_V1_1194 == 1484 + 13  # from v1.1194 (row EXCL2)
     assert "about 16,000 lines" in README.read_text(encoding="utf-8").split("\n")[4]

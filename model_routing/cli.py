@@ -34,7 +34,7 @@ from .monitor import (_GZIP_START, _line_value, _numbered_lines, _numbered_objec
 from .priors import Priors
 from .promotion import _check_record, _combination, pair_outcomes, pair_workflow_outcomes, paired_promotion
 from .registry import Registry
-from .router import BATCH, FLAVORS, NoModelClearsBar, Policy, Router
+from .router import BATCH, FLAVORS, NoModelClearsBar, Policy, Router, _exclusions
 from .stats import (Stats, _item_key, _link_end, _planned_successes, _temp_tie, calibrate_from_results,
                     consensus_labels, item_outcomes,
                     items_needed, wilson_lower_bound, workflow_candidates)
@@ -2219,7 +2219,9 @@ def _promote_workflow(args) -> int:
     4.8 v1.747's rule on the workflow's ``checks`` refuses the challenger before its admission; from v1.755 the
     policy is read after the registry and 4.8 v1.739's screen refuses the challenger before that rule. From v1.760
     the screen and the rule run on the current after the pairing, and their first reason is printed as
-    ``current_refused`` right after ``current``, refusing nothing."""
+    ``current_refused`` right after ``current``, refusing nothing. From v1.1197 the ``--exclude`` IDs are read by
+    ``_exclusions``, so an empty one or one with white space at either end is refused, naming it, as
+    ``select-workflow`` refuses it."""
     for dest in _PROMOTE_TASK_ONLY:
         if getattr(args, dest) is not None:
             raise _BadInput(f"--workflow pairs whole runs, so it takes no {_flag(dest)}")
@@ -2241,7 +2243,7 @@ def _promote_workflow(args) -> int:
     rows = load_records(args.results)
     registry = Registry.load(str(DATA_DIR / "models.json") if args.registry is None else args.registry)  # v1.749
     policy = _load_policy(args.policy)  # v1.755: select's reader, after the registry, as select-workflow reads it
-    excluded = set(args.exclude or ())
+    excluded = set(_exclusions(tuple(args.exclude or ())))  # DESIGN 10 v1.1197: select-workflow's check
     router = Router(registry, tasks, stats)
     # v1.755: the screen, given a policy or an exclusion, then v1.749's rule, both whatever the challenger's runs;
     # {} as select-workflow passes (4.8 v1.739 and v1.747)

@@ -248,7 +248,8 @@ def test_the_docstrings_name_the_rule():
 
 def test_the_package_keeps_its_names_and_readme_s_package_line_stays():
     assert len(model_routing.__all__) == 93 and "_check_workflow_routes" not in model_routing.__all__
-    assert package_lines(ROOT / "model_routing") == 15_580 + ADDED_V1_1196 == 15_587  # rounds to 16,000 (row L44)
+    from test_promote_exclude_v1_1197 import ADDED_V1_1197  # v1.1197 (row PROMEX1): 2 lines, all cli.py
+    assert package_lines(ROOT / "model_routing") - ADDED_V1_1197 == 15_580 + ADDED_V1_1196 == 15_587  # from v1.1197 (row PROMEX1), the count less its lines (row L44)
     assert (ROOT / "model_routing" / "stats.py").read_bytes().count(b"\n") == 1556 + ADDED_V1_1196
     assert "about 16,000 lines" in README.read_text(encoding="utf-8").split("\n")[4]
 
