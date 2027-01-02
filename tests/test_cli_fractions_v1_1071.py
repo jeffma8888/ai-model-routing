@@ -183,7 +183,8 @@ def test_design_10_v1_1071_clause_and_the_changelog_line():
     at = lines.index(lead)
     names = ["why this grammar", "why one line", "limits", "earlier words", "unchanged", "code and tests"]
     assert [x.split(":")[0] for x in lines[at + 1:at + 7]] == [f"  - v1.1071 {n}" for n in names]
-    assert lines[at + 7] == "" and lines[at + 8] == "## 11. Demo (`demo.py`)"
+    assert lines[at + 7].startswith("- v1.1197 `promote --workflow`'s `--exclude` IDs read by `_exclusions` "
+                                    "(row PROMEX1, ")  # from v1.1197 (row PROMEX1), whose block follows v1.1071's
     for phrase in ("`error: argument --X: must be a number in R, got '<word>'`",
                    "R is `[0, 1]` for `evaluate --bar`, `--cached-read-ratio`, `--output-reread-share`, "
                    "`plan --success` and `--bar`, and `--min-agreement`, `(0, 1)` for `--calibration-fraction`, "
@@ -192,10 +193,10 @@ def test_design_10_v1_1071_clause_and_the_changelog_line():
                    "'<word>'`"):
         assert lead.count(phrase) == 1, phrase
     status = next(x for x in lines if x.startswith("Status: "))
-    assert status.startswith("Status: v1.1196, 2027-01-01 (v1.1196, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1197, 2027-01-01 (v1.1197, ")  # the newest version leads (each version moves this pin)
     assert "; v1.1071, " not in status and "(row NUM2)" not in status  # from v1.1076 (row MSG1), whose clause pushed v1.1071's off
     assert "; v1.1070, " not in status and "(row SAME4e)" not in status  # from v1.1075 (row TAG1b)
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-126].startswith("- v1.1071 (2026-12-21): spec, code and tests (10, row NUM2). ")
-    assert changelog[-125].startswith("- v1.1072 (2026-12-21): ")  # from v1.1072 (row CAL3a)
-    assert len(changelog[-126].encode()) < 600
+    assert changelog[-127].startswith("- v1.1071 (2026-12-21): spec, code and tests (10, row NUM2). ")
+    assert changelog[-126].startswith("- v1.1072 (2026-12-21): ")  # from v1.1072 (row CAL3a)
+    assert len(changelog[-127].encode()) < 600

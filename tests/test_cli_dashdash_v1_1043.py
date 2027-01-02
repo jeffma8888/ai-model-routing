@@ -209,8 +209,8 @@ def test_the_v1_1043_items_come_in_order_before_v1_1044_s(name):
     # them and end section 10
     text, lines = section_10()
     body = [x for x in lines if x.strip()]
-    assert body[-35:-32] == [MAIN, WHY, CODE]  # from v1.1050 (row ARGS6), whose three items ended section 10 until v1.1062; v1.1062 (row NUM1); v1.1065 (row SAME4), whose five items end it; v1.1066 (row SAME4a), whose four items end it; v1.1071 (row NUM2), whose seven items end it
-    assert body[-32].startswith("- v1.1044 a `--` after another word before the command name (row ARGS4a")  # from v1.1062 (row NUM1), whose seven items end section 10; v1.1065 (row SAME4), whose five items end it; v1.1066 (row SAME4a), whose four items end it; v1.1071 (row NUM2), whose seven items end it
+    assert body[-46:-43] == [MAIN, WHY, CODE]  # from v1.1050 (row ARGS6), whose three items ended section 10 until v1.1062; v1.1062 (row NUM1); v1.1065 (row SAME4), whose five items end it; v1.1066 (row SAME4a), whose four items end it; v1.1071 (row NUM2), whose seven items end it; v1.1197 (row PROMEX1), whose eleven items end it
+    assert body[-43].startswith("- v1.1044 a `--` after another word before the command name (row ARGS4a")  # from v1.1062 (row NUM1), whose seven items end section 10; v1.1065 (row SAME4), whose five items end it; v1.1066 (row SAME4a), whose four items end it; v1.1071 (row NUM2), whose seven items end it; v1.1197 (row PROMEX1), whose eleven items end it
     x = {"MAIN": MAIN, "WHY": WHY, "CODE": CODE}[name]
     assert text.count(x) == 1
     assert x.isascii() and not any(d in x for d in NO_DASH) and len(x.encode("utf-8")) <= 6000
@@ -224,16 +224,16 @@ def test_the_changelog_holds_v1_1043_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_1043_and_its_clause_ends_the_status_line until v1.1048 (row CAL5a),
     # whose clause pushed v1.1043's off
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert changelog[-154] == LINE
-    assert changelog[-155].startswith("- v1.1042 (2026-12-19): ")
-    assert changelog[-153].startswith("- v1.1044 (2026-12-19): ")  # from v1.1044 (row ARGS4a)
+    assert changelog[-155] == LINE
+    assert changelog[-156].startswith("- v1.1042 (2026-12-19): ")
+    assert changelog[-154].startswith("- v1.1044 (2026-12-19): ")  # from v1.1044 (row ARGS4a)
     assert sum(x.startswith("- v1.1043 ") for x in changelog) == 1
     assert LINE.isascii() and not any(d in LINE for d in NO_DASH) and len(LINE.encode("utf-8")) <= 600
     assert " bytes" not in LINE  # a CHANGELOG line holds no byte count (15 v1.361)
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1196, 2027-01-01 (v1.1196, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1197, 2027-01-01 (v1.1197, ")  # the newest version leads (each version moves this pin)
     assert CLAUSE not in status and "; v1.1043, " not in status and "(row ARGS4)" not in status  # from v1.1048 (row CAL5a)
-    assert status.endswith(" (row IDX3)" + END)  # from v1.1196 (row WFSTEP1)
+    assert status.endswith(" (row REG2)" + END)  # from v1.1197 (row PROMEX1)
     assert "; v1.1038, " not in status and "(row CAL6d)" not in status
     assert "; v1.1039, " not in status and "(row T148)" not in status  # from v1.1044 (row ARGS4a)
     assert status.count("; v1.") == 4 and status.isascii() and len(status.encode("utf-8")) <= 6000
