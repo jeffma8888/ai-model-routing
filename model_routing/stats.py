@@ -65,23 +65,25 @@ def _check_key(name: str, value: object) -> None:
         raise ValueError(f"{name} must be a non-empty string, got {shown}")
 
 
-def _check_task_key(value: object) -> None:
+def _check_task_key(value: object, name: str = "task") -> None:
     """A stats key's task part: v1.1095's form, and then no white space at either end (DESIGN 4.3 v1.1132), the
     form of every key a ``Task`` reads, its name or ``<name>@<slice>`` (4.2 v1.1106 and v1.1114); from v1.1133 also no
-    white space right before or after an ``@`` (DESIGN 4.3 v1.1133), the form no slice makes."""
-    _check_key("task", value)
+    white space right before or after an ``@`` (DESIGN 4.3 v1.1133), the form no slice makes. ``name`` leads each
+    refusal: ``task`` for ``.add``, ``'task'`` for a results row (DESIGN 4.3 v1.1203)."""
+    _check_key(name, value)
     if value != value.strip():  # DESIGN 4.3 v1.1132: a plain str here, so its repr cannot raise
-        raise ValueError(f"task must have no white space at either end, got {_shown(value)}")
+        raise ValueError(f"{name} must have no white space at either end, got {_shown(value)}")
     if _spaced_at(value):  # DESIGN 4.3 v1.1133: no slice makes a key with white space beside its @
-        raise ValueError(f"task must have no white space beside '@', got {_shown(value)}")
+        raise ValueError(f"{name} must have no white space beside '@', got {_shown(value)}")
 
 
-def _check_model_key(value: object) -> None:
+def _check_model_key(value: object, name: str = "model_id") -> None:
     """A stats key's model part: v1.1095's form, and then no white space at either end (DESIGN 4.3 v1.1200), the
-    form 4.1 v1.1193 gives a model's ``id``, for a model, cascade or procedure key alike."""
-    _check_key("model_id", value)
+    form 4.1 v1.1193 gives a model's ``id``, for a model, cascade or procedure key alike. ``name`` leads each
+    refusal: ``model_id`` for ``.add``, ``'model'`` for a results row (DESIGN 4.3 v1.1203)."""
+    _check_key(name, value)
     if value != value.strip():  # DESIGN 4.3 v1.1200: a plain str here, so its repr cannot raise
-        raise ValueError(f"model_id must have no white space at either end, got {_shown(value)}")
+        raise ValueError(f"{name} must have no white space at either end, got {_shown(value)}")
 
 
 def _is_int(value: object) -> bool:
@@ -1262,7 +1264,8 @@ def calibrate_from_results(rows: Iterable[dict], *, workflows: Optional[Mapping[
     raises ``ValueError``. From v1.1164 a row's ``input_tokens`` and ``output_tokens`` are each at most ``2**53``,
     one token trial's counts within v1.1156's ceiling, checked right before its trial is added (DESIGN 4.3 v1.1164).
     From v1.1165 a row's four side totals are each at most ``2**53``, one side trial's counts within that ceiling,
-    checked right after it (DESIGN 4.3 v1.1165).
+    checked right after it (DESIGN 4.3 v1.1165). From v1.1203 a row's ``task`` and then its ``model`` are checked
+    in ``.add``'s form once both are read, before any later check, each refusal naming the row (DESIGN 4.3 v1.1203).
     """
     if workflows is not None and (not isinstance(workflows, Mapping) or not all(
             isinstance(workflow, Workflow) and workflow.id == name for name, workflow in workflows.items())):
@@ -1297,6 +1300,11 @@ def calibrate_from_results(rows: Iterable[dict], *, workflows: Optional[Mapping[
             task, model_id = row["task"], row["model"]
         except KeyError as exc:
             raise ValueError(f"result row missing {exc}: {_shown(row)}") from None
+        for key, check in (("task", _check_task_key), ("model", _check_model_key)):  # DESIGN 4.3 v1.1203
+            try:
+                check(row[key], repr(key))
+            except ValueError as exc:  # .add's words under the row's key name, and then the row
+                raise ValueError(f"{exc}: {_shown(row)}") from None
         has_in, has_out = "input_tokens" in row, "output_tokens" in row
         if has_in != has_out:
             raise ValueError(f"result row needs input_tokens and output_tokens or neither: {_shown(row)}")
