@@ -302,13 +302,22 @@ def test_the_block_states_the_probe_and_the_words_the_code_gives():
 
 
 def test_no_tracked_json_file_holds_a_step_and_route_entry():
-    import subprocess
-    names = subprocess.run(["git", "ls-files", "*.json", "*.jsonl"], cwd=ROOT, capture_output=True, text=True,
-                           check=True).stdout.split()
+    # The tree is walked, not `git ls-files`, since gates.py runs the suite on an export with no .git, as
+    # tests/test_policy_regions_v1_1122.py walks it; the .gitignore's demo output and stats or log files are skipped,
+    # so a demo run in a checkout leaves the count at the tracked files' 43
+    skip = {"build", "dist", "loop", "node_modules", "demo-run", "model-routing-demo"}
+    names = []
+    for path in sorted([*ROOT.rglob("*.json"), *ROOT.rglob("*.jsonl")]):
+        parts = path.relative_to(ROOT).parts
+        if any(p.startswith(".") or p in skip or p.endswith(".egg-info") for p in parts):
+            continue
+        if path.name in ("stats.json", "calls.jsonl"):
+            continue
+        names.append(path)
     assert len(names) == 43
-    for name in names:
-        text = (ROOT / name).read_text(encoding="utf-8", errors="replace")
-        assert not ('"step"' in text and '"route"' in text), name
+    for path in names:
+        text = path.read_text(encoding="utf-8", errors="replace")
+        assert not ('"step"' in text and '"route"' in text), path
 
 
 def test_the_restated_clauses_are_marked():
