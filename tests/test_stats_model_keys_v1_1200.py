@@ -339,13 +339,17 @@ def test_the_block_states_the_probe_and_the_words_the_code_gives():
                   "beside its `>` or its `@`, keeps 4.2 v1.1127's words, and `outcomes_from_rows` and `evaluate` "
                   "on an `Outcome` (12.1 v1.538), which check a cascade key before any `.add`, keep theirs for a "
                   "whole padded key too",
-                  "v1.1133's not in this version item and 4.2 v1.1127's Keys, Messages and Tests items, each where"):
+                  "v1.1133's not in this version item and 4.2 v1.1127's Keys, Messages, Not in this version and "
+                  "Tests items, each where"):  # review iter-1204 should-fix 1
         assert words in text, words
     assert _refused(lambda: Stats().add("judge", "fiction/cheap ", 90, 100)) == WORDS + "'fiction/cheap '"
     assert _refused(lambda: Stats().add("judge", "proc:x ", 1, 2, cost_usd=0.1)) == WORDS + "'proc:x '"
 
 
 RESTATED = [
+    ("  - Not in this version: a cascade whose model its registry lacks, ", "A model key with white space at either "
+     "end is still taken by `Stats`, row REG2 (to v1.1199; from v1.1200 it is refused, 4.3 v1.1200; " + MARK + ")."),
+    # review iter-1204 should-fix 1
     ("  - Messages: a padded model, in the form of v1.532's words for a model ID: ", "holds '>' but is no valid "
      "cascade id` (to v1.1199; from v1.1200 a key with white space at either end is refused first, as `model_id "
      "must have no white space at either end, got ' fiction/cheap>fiction/strong@json'`, while "
@@ -380,18 +384,19 @@ def test_each_restated_item_is_marked(prefix, words):
     assert line.count(words) == 1 and line.count(MARK) == 1
 
 
-def test_the_mark_appears_eleven_times():
-    assert DESIGN.read_text(encoding="utf-8").count(MARK) == 11  # the ten items and the block's Restated item
+def test_the_mark_appears_twelve_times():
+    assert DESIGN.read_text(encoding="utf-8").count(MARK) == 12  # the eleven items and the block's Restated item
 
 
 LINE = ("- v1.1200 (2027-01-02): spec, code and tests (4.3, row STATSKEY1, SCOUT iter 1200 probe). `Stats.add` and "
-        "`Stats.load` refuse a stats key whose model part has white space at either end, `fiction/cheap ` say, as "
-        "`model_id must have no white space at either end, got <repr>`, as 4.3 v1.1132 refuses such a task part, so "
+        "`Stats.load` refuse a stats key whose model part has white space at either end, `fiction/cheap ` say, `.add` "
+        "as `model_id must have no white space at either end, got <repr>` and `Stats.load` naming its file and the "
+        "row, as 4.3 v1.1132 refuses such a task part, so "  # review iter-1204 nit 1
         "`calibrate_from_results` and `calibrate` refuse such a results row; a key naming no registry model is still "
         "taken.")
 CLAUSE = ("v1.1200, spec, code and tests: `Stats.add` and `Stats.load` refuse a stats key whose model part has white "
-          "space at either end, naming it, in v1.1095's words with v1.1132's added, where they took it as given, so its "
-          "counts were kept where no `select` reads them while the model meant was routed past as having no trials "
+          "space at either end, naming it, in v1.1095's words with v1.1132's added, where they took it as given, so "
+          "its counts were kept where no `select` reads them while the model meant was routed past as having no trials "
           "(row STATSKEY1)")
 
 
