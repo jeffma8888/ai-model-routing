@@ -364,7 +364,12 @@ def test_the_block_states_the_words_the_code_gives():
     assert refused(" fiction/cheap", STRONG, "json") == example
     with pytest.raises(ValueError) as caught:
         Stats().add("judge", " fiction/cheap>fiction/strong@json", 98, 100, escalated=20)
-    assert str(caught.value) == key
+    # from v1.1200 (row STATSKEY1), which restates the Messages item's example: a key with white space at either end
+    # is refused in 4.3 v1.1200's words first, one padded beside its @ keeps these
+    assert str(caught.value) == "model_id must have no white space at either end, got ' fiction/cheap>fiction/strong@json'"
+    with pytest.raises(ValueError) as caught:
+        Stats().add("judge", "fiction/cheap>fiction/strong @json", 98, 100, escalated=20)
+    assert str(caught.value) == f"model 'fiction/cheap>fiction/strong @json' {KEY}"
 
 
 def test_the_items_are_restated_in_place():

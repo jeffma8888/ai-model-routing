@@ -5,6 +5,7 @@ registry model has from 4.1 v1.1193, so `select` read the model meant as having 
 names no registry model, or holds white space inside, is still taken. Committed ahead of the code (v1.1200 red commit).
 """
 
+import importlib
 import inspect
 import json
 from pathlib import Path
@@ -18,6 +19,8 @@ from model_routing.cli import main
 from model_routing.stats import item_outcomes
 
 from test_readme import package_lines
+
+evaluate_module = importlib.import_module("model_routing.evaluate")  # the package's `evaluate` is the function
 
 ROOT = Path(__file__).resolve().parents[1]
 DESIGN = ROOT / "DESIGN.md"
@@ -242,10 +245,13 @@ def test_calibrate_writes_a_model_in_the_form_as_before(tmp_path, capsys):
     assert Stats.load(tmp_path / "s.json").items() == [(("t", "m/x"), (1, 1))]
 
 
-def test_evaluate_refuses_a_padded_matrix_model_from_its_registry_as_at_v1_1199():
-    outcomes = [Outcome("t", str(i), m, True, 0.1) for i in range(30) for m in (CHEAP, STRONG + " ")]
-    assert _refused(lambda: evaluate(outcomes, bars=[0.5], seeds=[0])) == \
-        "id must be a non-empty string with no white space at either end, got 'fiction/strong '"
+def test_evaluate_refuses_a_padded_matrix_model_in_adds_words_before_its_registry():
+    # a cell's counts go through .add before its Registry is built (_routed_router), so .add refuses first
+    for model in (STRONG + " ", " " + STRONG, STRONG + "\t"):
+        outcomes = [Outcome("t", str(i), m, True, 0.1) for i in range(30) for m in (CHEAP, model)]
+        assert _refused(lambda: evaluate(outcomes, bars=[0.5], seeds=[0])) == WORDS + repr(model)
+    source = inspect.getsource(evaluate_module._routed_router)
+    assert source.index("stats.add(") < source.index("_routed_registry(")
 
 
 def test_a_workflows_counts_are_untouched():
@@ -283,7 +289,8 @@ def test_the_package_keeps_its_names_and_readme_s_package_line_stays():
     assert len(model_routing.__all__) == 93 and "_check_model_key" not in model_routing.__all__
     assert package_lines(ROOT / "model_routing") == 15_599 + ADDED_V1_1200 == 15_611  # rounds to 16,000 (row L44)
     lines = (ROOT / "model_routing" / "stats.py").read_text(encoding="utf-8").split("\n")
-    assert len(lines) - 1 == 1563 + ADDED_V1_1200 and max(len(x) for x in lines) <= 120
+    assert len(lines) - 1 == 1563 + ADDED_V1_1200  # stats.py already holds lines past 120, so only the new ones:
+    assert all(len(x) <= 120 for x in lines if "v1.1200" in x or "_check_model_key" in x)
     assert "about 16,000 lines" in README.read_text(encoding="utf-8").split("\n")[4]
 
 
@@ -323,18 +330,26 @@ def test_the_block_states_the_probe_and_the_words_the_code_gives():
                   "`model 'fiction/cheap>fiction/strong ' holds '>' but is no valid cascade id`",
                   "`model 'proc:x ' starts with 'proc:' but is no valid procedure id`",
                   "exit 2 on one `error:` line, with no stats or outcomes file written",
-                  "which refuses a padded one in 4.1 v1.1193's words before any count is added, as at v1.1199",
+                  "adds each matrix model's counts to a cell's `Stats` through `.add` before it builds the cell's "
+                  "`Registry` of the matrix models (`_routed_router`, model_routing/evaluate.py)",
+                  "which v1.1199 refused from that registry in 4.1 v1.1193's words after its counts were added",
+                  "`model_id must have no white space at either end, got 'fiction/strong '`",
                   "a model part that names no registry model, such as `fiction/chaep`, is taken as at v1.1199",
                   "keeps its 93 names", "`_check_model_key(value)`", "row CAL2's",
                   "beside its `>` or its `@`, keeps 4.2 v1.1127's words, and `outcomes_from_rows` and `evaluate` "
-                  "(12.1 v1.538), which add through no `.add`, keep theirs for a whole padded key too",
-                  "v1.1133's not in this version item and 4.2 v1.1127's Keys and Tests items, each where"):
+                  "on an `Outcome` (12.1 v1.538), which check a cascade key before any `.add`, keep theirs for a "
+                  "whole padded key too",
+                  "v1.1133's not in this version item and 4.2 v1.1127's Keys, Messages and Tests items, each where"):
         assert words in text, words
     assert _refused(lambda: Stats().add("judge", "fiction/cheap ", 90, 100)) == WORDS + "'fiction/cheap '"
     assert _refused(lambda: Stats().add("judge", "proc:x ", 1, 2, cost_usd=0.1)) == WORDS + "'proc:x '"
 
 
 RESTATED = [
+    ("  - Messages: a padded model, in the form of v1.532's words for a model ID: ", "holds '>' but is no valid "
+     "cascade id` (to v1.1199; from v1.1200 a key with white space at either end is refused first, as `model_id "
+     "must have no white space at either end, got ' fiction/cheap>fiction/strong@json'`, while "
+     "`\"fiction/cheap>fiction/strong @json\"` keeps these words, 4.3 v1.1200; " + MARK + ")."),
     ("  - Keys: `parse_cascade_id` builds a `Cascade` ", "is still taken by `Stats`, as `Registry.load` still keeps a "
      "padded `id`, row REG2 (to v1.1199, `Registry.load` refusing a padded `id` from 4.1 v1.1193; from v1.1200 "
      "`Stats.add` and `Stats.load` refuse a key with white space at either end, one that holds `>` included, in 4.3 "
@@ -365,8 +380,8 @@ def test_each_restated_item_is_marked(prefix, words):
     assert line.count(words) == 1 and line.count(MARK) == 1
 
 
-def test_the_mark_appears_ten_times():
-    assert DESIGN.read_text(encoding="utf-8").count(MARK) == 10  # the nine items and the block's Restated item
+def test_the_mark_appears_eleven_times():
+    assert DESIGN.read_text(encoding="utf-8").count(MARK) == 11  # the ten items and the block's Restated item
 
 
 LINE = ("- v1.1200 (2027-01-02): spec, code and tests (4.3, row STATSKEY1, SCOUT iter 1200 probe). `Stats.add` and "

@@ -76,6 +76,14 @@ def _check_task_key(value: object) -> None:
         raise ValueError(f"task must have no white space beside '@', got {_shown(value)}")
 
 
+def _check_model_key(value: object) -> None:
+    """A stats key's model part: v1.1095's form, and then no white space at either end (DESIGN 4.3 v1.1200), the
+    form 4.1 v1.1193 gives a model's ``id``, for a model, cascade or procedure key alike."""
+    _check_key("model_id", value)
+    if value != value.strip():  # DESIGN 4.3 v1.1200: a plain str here, so its repr cannot raise
+        raise ValueError(f"model_id must have no white space at either end, got {_shown(value)}")
+
+
 def _is_int(value: object) -> bool:
     return isinstance(value, int) and not isinstance(value, bool)
 
@@ -580,9 +588,11 @@ class Stats:
         token trial is within v1.1156's ceiling, checked after that (DESIGN 4.3 v1.1164). From v1.1165 each of the
         four side totals must be at most ``2**53`` times this call's side trials, so each side mean is within it too,
         checked after that, in ``_SIDE_TOTALS`` order (DESIGN 4.3 v1.1165).
+        From v1.1200 ``model_id`` must also have no white space at either end (DESIGN 4.3 v1.1200), checked right
+        after ``task``'s checks.
         """
         _check_task_key(task)
-        _check_key("model_id", model_id)
+        _check_model_key(model_id)
         _check_counts(successes, trials)
         n = _check_tokens(trials, input_tokens, output_tokens, token_trials)
         e = _check_escalated(model_id, trials, escalated, input_tokens is not None)
@@ -876,6 +886,8 @@ class Stats:
                 raise ValueError(f"{path}: task must have no white space at either end: {_shown(row)}")
             if _spaced_at(task):  # DESIGN 4.3 v1.1133
                 raise ValueError(f"{path}: task must have no white space beside '@': {_shown(row)}")
+            if model_id != model_id.strip():  # DESIGN 4.3 v1.1200
+                raise ValueError(f"{path}: model must have no white space at either end: {_shown(row)}")
             if not (_is_int(successes) and _is_int(trials)):
                 raise ValueError(f"{path}: successes and trials must be integers: {_shown(row)}")
             present = [k for k in _TOKEN_KEYS if k in row]
