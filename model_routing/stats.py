@@ -1492,6 +1492,12 @@ def _real_in_unit(value: object) -> bool:
     return isfinite(value) and 0 <= value <= 1
 
 
+def _is_judge_name(value: object) -> bool:
+    """A reference judge's name (DESIGN 4.3 v1.1204): a ``str``, not empty, with no white space at either end, read
+    through ``str`` itself, so a subclass whose own ``strip`` returns itself is read by its characters."""
+    return isinstance(value, str) and str.strip(value) != "" and str.__eq__(str.strip(value), value)
+
+
 def consensus_labels(grades: Iterable[dict], judges: Sequence[str], *, reruns: int,
                      min_agreement: float = 0.9, registry=None,
                      generator_model: Optional[str] = None) -> dict:
@@ -1504,11 +1510,13 @@ def consensus_labels(grades: Iterable[dict], judges: Sequence[str], *, reruns: i
     are checked and ignored. Given ``registry`` and ``generator_model``, a reference judge that is
     the generator or of its family is refused. Returns ``passes``, ``min_agreement``, ``tasks``
     (each task's ``items``, ``kept``, ``agreement`` and ``passes``) and ``labels`` (one row per
-    kept item). Consensus is agreement between models, not human correctness.
+    kept item). Consensus is agreement between models, not human correctness. From v1.1204 each reference judge's
+    name has no white space at either end, or the argument check refuses the judges in its one message.
     """
     if (not isinstance(judges, (list, tuple)) or len(judges) < 2
-            or not all(isinstance(j, str) and j for j in judges) or len(set(judges)) != len(judges)):
-        raise ValueError(f"judges must be a list or tuple of two or more distinct non-empty names, got {_shown(judges)}")
+            or not all(_is_judge_name(j) for j in judges) or len(set(judges)) != len(judges)):  # DESIGN 4.3 v1.1204
+        raise ValueError("judges must be a list or tuple of two or more distinct non-empty names with no white space "
+                         f"at either end, got {_shown(judges)}")
     if not _is_int(reruns) or reruns < 1:
         raise ValueError(f"reruns must be an integer of at least 1, got {_shown(reruns)}")
     if not _real_in_unit(min_agreement):
