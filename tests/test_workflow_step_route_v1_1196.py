@@ -255,8 +255,9 @@ def test_the_package_keeps_its_names_and_readme_s_package_line_stays():
     from test_session_route_v1_1201 import ADDED_V1_1201  # v1.1201 (row SESS4): 5 lines, all router.py
     from test_price_ceiling_v1_1202 import ADDED_V1_1202  # v1.1202 (row REG4): 16 lines, all registry.py
     from test_calibrate_row_keys_v1_1203 import ADDED_V1_1203  # v1.1203 (row CAL2): 8 lines, all stats.py
-    assert package_lines(ROOT / "model_routing") - ADDED_V1_1197 - ADDED_V1_1198 - ADDED_V1_1199 - ADDED_V1_1200 - ADDED_V1_1201 - ADDED_V1_1202 - ADDED_V1_1203 == 15_580 + ADDED_V1_1196 == 15_587  # from v1.1197 (row PROMEX1), v1.1198 (row PROMCOMB1), v1.1199 (row RL2), v1.1200 (row STATSKEY1), v1.1201 (row SESS4), v1.1202 (row REG4) and v1.1203 (row CAL2), the count less their lines (row L44)
-    assert (ROOT / "model_routing" / "stats.py").read_bytes().count(b"\n") - ADDED_V1_1200 - ADDED_V1_1203 == 1556 + ADDED_V1_1196  # from v1.1200 (row STATSKEY1) and v1.1203 (row CAL2)
+    from test_consensus_judges_v1_1204 import ADDED_V1_1204  # v1.1204 (row CL1): 8 lines, all stats.py
+    assert package_lines(ROOT / "model_routing") - ADDED_V1_1197 - ADDED_V1_1198 - ADDED_V1_1199 - ADDED_V1_1200 - ADDED_V1_1201 - ADDED_V1_1202 - ADDED_V1_1203 - ADDED_V1_1204 == 15_580 + ADDED_V1_1196 == 15_587  # from v1.1197 (row PROMEX1), v1.1198 (row PROMCOMB1), v1.1199 (row RL2), v1.1200 (row STATSKEY1), v1.1201 (row SESS4), v1.1202 (row REG4), v1.1203 (row CAL2) and v1.1204 (row CL1), the count less their lines (row L44)
+    assert (ROOT / "model_routing" / "stats.py").read_bytes().count(b"\n") - ADDED_V1_1200 - ADDED_V1_1203 - ADDED_V1_1204 == 1556 + ADDED_V1_1196  # from v1.1200 (row STATSKEY1), v1.1203 (row CAL2) and v1.1204 (row CL1)
     assert "about 16,000 lines" in README.read_text(encoding="utf-8").split("\n")[4]
 
 
@@ -363,21 +364,22 @@ def test_the_changelog_holds_v1_1196_and_its_clause_has_left_the_status_line():
     # test_the_changelog_holds_v1_1196_and_its_clause_ends_the_status_line until v1.1201 (row SESS4),
     # whose clause pushed v1.1196's off
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-8] == LINE
-    assert line[-9].startswith("- v1.1195 (2027-01-01): ")
-    assert line[-7].startswith("- v1.1197 (2027-01-01): ")  # from v1.1197 (row PROMEX1)
-    assert line[-6].startswith("- v1.1198 (2027-01-02): ")  # from v1.1198 (row PROMCOMB1)
-    assert line[-5].startswith("- v1.1199 (2027-01-02): ")  # from v1.1199 (row RL2)
-    assert line[-4].startswith("- v1.1200 (2027-01-02): ")  # from v1.1200 (row STATSKEY1)
-    assert line[-3].startswith("- v1.1201 (2027-01-02): ")  # from v1.1201 (row SESS4)
-    assert line[-2].startswith("- v1.1202 (2027-01-02): ")  # from v1.1202 (row REG4)
-    assert line[-1].startswith("- v1.1203 (2027-01-02): ")  # from v1.1203 (row CAL2)
+    assert line[-9] == LINE
+    assert line[-10].startswith("- v1.1195 (2027-01-01): ")
+    assert line[-8].startswith("- v1.1197 (2027-01-01): ")  # from v1.1197 (row PROMEX1)
+    assert line[-7].startswith("- v1.1198 (2027-01-02): ")  # from v1.1198 (row PROMCOMB1)
+    assert line[-6].startswith("- v1.1199 (2027-01-02): ")  # from v1.1199 (row RL2)
+    assert line[-5].startswith("- v1.1200 (2027-01-02): ")  # from v1.1200 (row STATSKEY1)
+    assert line[-4].startswith("- v1.1201 (2027-01-02): ")  # from v1.1201 (row SESS4)
+    assert line[-3].startswith("- v1.1202 (2027-01-02): ")  # from v1.1202 (row REG4)
+    assert line[-2].startswith("- v1.1203 (2027-01-02): ")  # from v1.1203 (row CAL2)
+    assert line[-1].startswith("- v1.1204 (2027-01-02): ")  # from v1.1204 (row CL1)
     assert sum(x.startswith("- v1.1196 ") for x in line) == 1
     assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
     status = _lines()[2]
-    assert status.startswith("Status: v1.1203, 2027-01-02 (v1.1203, ")  # the newest version leads (each version moves this pin)
+    assert status.startswith("Status: v1.1204, 2027-01-02 (v1.1204, ")  # the newest version leads (each version moves this pin)
     assert "(row PROMEX1); v1.1196, " not in status and CLAUSE not in status  # from v1.1201 (row SESS4), whose clause pushed v1.1196's off
-    assert status.endswith("(row RL2)" + END) and "(row IDX2)" not in status and "; v1.1191, " not in status  # from v1.1203 (row CAL2)
+    assert status.endswith("(row STATSKEY1)" + END) and "(row IDX2)" not in status and "; v1.1191, " not in status  # from v1.1204 (row CL1)
     assert "; v1.1192, " not in status and "(row IDX3)" not in status  # from v1.1197 (row PROMEX1)
     assert "; v1.1193, " not in status and "(row REG2)" not in status  # from v1.1198 (row PROMCOMB1)
     assert "; v1.1194, " not in status and "(row EXCL2)" not in status  # from v1.1199 (row RL2)
@@ -385,4 +387,5 @@ def test_the_changelog_holds_v1_1196_and_its_clause_has_left_the_status_line():
     assert "; v1.1196, " not in status and "(row WFSTEP1)" not in status  # from v1.1201 (row SESS4)
     assert "; v1.1197, " not in status and "(row PROMEX1)" not in status  # from v1.1202 (row REG4)
     assert "; v1.1198, " not in status and "(row PROMCOMB1)" not in status  # from v1.1203 (row CAL2)
+    assert "; v1.1199, " not in status and "(row RL2)" not in status  # from v1.1204 (row CL1)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000

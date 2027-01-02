@@ -184,10 +184,13 @@ def test_without_registry_the_generator_is_read_from_the_packaged_file(tmp_path)
 
 
 @pytest.mark.parametrize("more, line", [
-    (["--judges", A], f"error: judges must be a list or tuple of two or more distinct non-empty names, got [{A!r}]"),
+    # the three judges lines in v1.1204's words from v1.1204 (row CL1); until v1.1204 they ended `distinct non-empty
+    # names, got ...`
+    (["--judges", A], f"error: judges must be a list or tuple of two or more distinct non-empty names with no white space at either end, got [{A!r}]"),
     (["--judges", f"{A},{A}"],
-     f"error: judges must be a list or tuple of two or more distinct non-empty names, got [{A!r}, {A!r}]"),
-    (["--judges", f"{A},"], f"error: judges must be a list or tuple of two or more distinct non-empty names, got [{A!r}, '']"),
+     f"error: judges must be a list or tuple of two or more distinct non-empty names with no white space at either end, got [{A!r}, {A!r}]"),
+    (["--judges", f"{A},"],
+     f"error: judges must be a list or tuple of two or more distinct non-empty names with no white space at either end, got [{A!r}, '']"),
 ])
 def test_a_bad_option_value_exits_2_with_nothing_written(tmp_path, more, line):
     grades = write_jsonl(tmp_path / "grades.jsonl", faithfulness())

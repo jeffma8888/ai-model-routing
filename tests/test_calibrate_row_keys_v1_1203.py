@@ -202,9 +202,10 @@ def test_the_code_checks_the_row_by_adds_helpers_under_the_rows_key_names():
 
 def test_the_package_keeps_its_names_and_readme_s_package_line_stays():
     assert len(model_routing.__all__) == 93
-    assert package_lines(ROOT / "model_routing") == 15_632 + ADDED_V1_1203 == 15_640  # rounds to 16,000 (row L44)
+    from test_consensus_judges_v1_1204 import ADDED_V1_1204  # v1.1204 (row CL1): 8 lines, all stats.py
+    assert package_lines(ROOT / "model_routing") - ADDED_V1_1204 == 15_632 + ADDED_V1_1203 == 15_640  # from v1.1204 (row CL1), the count less its lines (row L44)
     lines = (ROOT / "model_routing" / "stats.py").read_text(encoding="utf-8").split("\n")
-    assert len(lines) - 1 == 1575 + ADDED_V1_1203
+    assert len(lines) - 1 - ADDED_V1_1204 == 1575 + ADDED_V1_1203  # less v1.1204's (row CL1)
     assert all(len(x) <= 120 for x in lines if "v1.1203" in x)
     assert "about 16,000 lines" in README.read_text(encoding="utf-8").split("\n")[4]
 
@@ -218,12 +219,13 @@ def _block():
     return lines, at, end
 
 
-def test_the_block_follows_v1_1200_s_and_ends_4_3():
+def test_the_block_follows_v1_1200_s_and_v1_1204_s_follows_it():
+    # named test_the_block_follows_v1_1200_s_and_ends_4_3 until v1.1204 (row CL1), whose block follows it
     lines, at, end = _block()
     start = max(i for i in range(at) if lines[i].startswith("- v1.1200 a stats key's model part with no white space "))
     assert all(x.startswith("  - ") for x in lines[start + 1:at])
     assert lines[at - 1].startswith("  - Tests (tests/test_stats_model_keys_v1_1200.py): ")
-    assert lines[end] == "" and lines[end + 1] == "### 4.4 Priors (`priors.py`)"
+    assert lines[end].startswith("- v1.1204 a reference judge's name with no white space at either end (row CL1, ")  # from v1.1204 (row CL1)
     head = max(i for i in range(at) if lines[i].startswith("### "))
     assert lines[head].startswith("### 4.3 ")
     assert [x.split(":", 1)[0] for x in lines[at + 1:end]] == [
@@ -304,14 +306,18 @@ CLAUSE = ("v1.1203, spec, code and tests: `calibrate_from_results` checks a resu
           "(row CAL2)")
 
 
-def test_the_changelog_ends_with_v1_1203_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_1203_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_1203_and_the_status_line_leads_with_it until v1.1204 (row CL1),
+    # whose line follows it and whose clause leads
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-1] == LINE
-    assert line[-2].startswith("- v1.1202 (2027-01-02): ")
+    assert line[-2] == LINE
+    assert line[-3].startswith("- v1.1202 (2027-01-02): ")
+    assert line[-1].startswith("- v1.1204 (2027-01-02): ")  # from v1.1204 (row CL1)
     assert sum(x.startswith("- v1.1203 ") for x in line) == 1
     assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
     status = _lines()[2]
-    assert status.startswith("Status: v1.1203, 2027-01-02 (" + CLAUSE + "; v1.1202, spec, code and tests: ")
-    assert status.endswith("(row RL2)" + END)
-    assert "; v1.1198, " not in status and "(row PROMCOMB1)" not in status
+    assert status.startswith("Status: v1.1204, 2027-01-02 (v1.1204, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row CL1); " + CLAUSE + "; v1.1202, spec, code and tests: ") == 1  # from v1.1204 (row CL1)
+    assert status.endswith("(row STATSKEY1)" + END) and "(row PROMCOMB1)" not in status and "; v1.1198, " not in status  # from v1.1204 (row CL1)
+    assert "; v1.1199, " not in status and "(row RL2)" not in status  # from v1.1204 (row CL1)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000
