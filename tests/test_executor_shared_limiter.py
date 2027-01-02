@@ -390,7 +390,8 @@ def test_design_4_6_s_rate_limiter_sub_bullets_end_with_the_contract():
     # from v1.1195 (row RL1): 4.6 up to v1.1195's block, which follows v1.873's sub-bullet and ends 4.6
     four6 = _lines("### 4.6 Budgets", "\n- v1.1195 a `RateLimiter` key ")
     b46 = four6[-1]
-    assert _lines("### 4.6 Budgets", "### 4.7 Promotion checks")[-10].startswith("- v1.1195 a `RateLimiter` key ")
+    assert _lines("### 4.6 Budgets", "### 4.7 Promotion checks")[-20].startswith("- v1.1195 a `RateLimiter` key ")  # from v1.1199 (row RL2)
+    assert _lines("### 4.6 Budgets", "### 4.7 Promotion checks")[-10].startswith("- v1.1199 a `RateLimiter` method's `model` ")  # from v1.1199 (row RL2), whose block of ten lines follows v1.1195's and ends 4.6
     assert b46.startswith("  - v1.873 a limiter of the caller's own (row BUDGET7, part BUDGET7a; 7 v1.873): ")
     assert four6[-2].startswith("  - v1.816 several models at once (row BUDGET5, ")
     for said in ("`.reserve(model, tokens, *, batch)`", "`.reserve_all(reservations, *, batch)`",
@@ -478,17 +479,17 @@ def test_the_changelog_holds_v1_873_and_its_clause_left_the_status_line():
     # v1.876's, v1.875's and v1.874's
     # named test_the_changelog_ends_with_v1_873_and_the_status_line_leads_with_it until v1.874 (row T126), whose line
     # follows it and whose clause leads
-    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-326]
+    line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")[-327]
     assert line.startswith("- v1.873 (2026-12-09): spec, code and tests (4.6, 7, row BUDGET7a). ")
     assert line.endswith("README's Limitations line is row BUDGET7b's.")
     assert line.isascii() and len(line.encode("utf-8")) <= 600
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1198, 2027-01-02 (v1.1198, ")
+    assert status.startswith("Status: v1.1199, 2027-01-02 (v1.1199, ")
     assert "; v1.873, " not in status and "(row BUDGET7a)" not in status  # from v1.878 (row DEADLINE1b2)
     assert "; v1.872, " not in status and "(row DOC76)" not in status  # from v1.877 (row DEADLINE1b1)
     assert "; v1.868, " not in status and "(row E30c)" not in status
     assert "; v1.869, " not in status and "(row DOC72)" not in status  # from v1.874 (row T126)
-    assert status.endswith("(row EXCL2); earlier versions are in CHANGELOG.md)")
+    assert status.endswith("(row RL1); earlier versions are in CHANGELOG.md)")
 
 
 def test_the_changelog_holds_v1_874_and_its_clause_left_the_status_line():
@@ -501,7 +502,7 @@ def test_the_changelog_holds_v1_874_and_its_clause_left_the_status_line():
     # named test_the_changelog_ends_with_v1_874_and_the_status_line_leads_with_it until v1.875 (row BUDGET7b), whose
     # line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    line = changelog[-325]
+    line = changelog[-326]
     assert line.startswith("- v1.874 (2026-12-09): spec, docs and tests (4.6, 7, row T126, review iter-785 should-fix "
                            "1 and 2, nits 3 and 4). DESIGN 4.6 v1.873's contract says a limiter raises a new "
                            "`RateLimited` for each refusal and names each field the executor reads of one; ")
@@ -509,9 +510,9 @@ def test_the_changelog_holds_v1_874_and_its_clause_left_the_status_line():
     assert line.isascii() and len(line.encode("utf-8")) <= 600
     assert sum(x.startswith("- v1.874 ") for x in changelog) == 1
     status = DESIGN.read_text(encoding="utf-8").split("\n")[2]
-    assert status.startswith("Status: v1.1198, 2027-01-02 (v1.1198, ")
+    assert status.startswith("Status: v1.1199, 2027-01-02 (v1.1199, ")
     assert "; v1.874, " not in status and "(row T126)" not in status  # from v1.879 (row DEADLINE1c1)
     assert status.count("; v1.") == 4 and status.isascii()
     # from v1.912 (row ENSEMBLE1b), whose clause pushed v1.907's off, v1.908's ends it
-    assert status.endswith("model it named was routed and called (row EXCL2); earlier versions are in "
+    assert status.endswith("model's `rpm_limit` and `tpm_limit` held no call (row RL1); earlier versions are in "
                            "CHANGELOG.md)")

@@ -238,13 +238,18 @@ CLAUSE = ("v1.1198, spec, code and tests: `promote --workflow` refuses a `--curr
           "it read the route as given and refused it as an unknown generator or a missing run line (row PROMCOMB1)")
 
 
-def test_the_changelog_ends_with_v1_1198_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_1198_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_1198_and_the_status_line_leads_with_it until v1.1199 (row RL2),
+    # whose line follows it and whose clause leads
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-1] == LINE
-    assert line[-2].startswith("- v1.1197 (2027-01-01): ")
+    assert line[-2] == LINE
+    assert line[-3].startswith("- v1.1197 (2027-01-01): ")
+    assert line[-1].startswith("- v1.1199 (2027-01-02): ")  # from v1.1199 (row RL2)
     assert sum(x.startswith("- v1.1198 ") for x in line) == 1
     assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
     status = _lines()[2]
-    assert status.startswith("Status: v1.1198, 2027-01-02 (" + CLAUSE + "; v1.1197, spec, code and tests: ")
-    assert status.endswith("(row EXCL2)" + END) and "(row REG2)" not in status and "; v1.1193, " not in status
+    assert status.startswith("Status: v1.1199, 2027-01-02 (v1.1199, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row RL2); " + CLAUSE + "; v1.1197, spec, code and tests: ") == 1  # from v1.1199 (row RL2)
+    assert status.endswith("(row RL1)" + END) and "(row REG2)" not in status and "; v1.1193, " not in status  # from v1.1199 (row RL2)
+    assert "; v1.1194, " not in status and "(row EXCL2)" not in status  # from v1.1199 (row RL2)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000

@@ -436,26 +436,30 @@ CLAUSE = ("v1.1194, spec, code and tests: an `exclude_models` item with white sp
           "registry model and the model it named was routed and called (row EXCL2)")
 
 
-def test_the_changelog_holds_v1_1194_and_its_clause_ends_the_status_line():
+def test_the_changelog_holds_v1_1194_and_its_clause_has_left_the_status_line():
     # named test_the_changelog_ends_with_v1_1194_and_the_status_line_leads_with_it until v1.1195 (row RL1),
-    # whose line follows it and whose clause leads, and
+    # whose line follows it and whose clause leads,
     # test_the_changelog_holds_v1_1194_and_its_clause_comes_second_in_the_status_line until v1.1198 (row PROMCOMB1),
-    # whose clause made v1.1194's the line's last
+    # whose clause made v1.1194's the line's last, and
+    # test_the_changelog_holds_v1_1194_and_its_clause_ends_the_status_line until v1.1199 (row RL2),
+    # whose clause pushed v1.1194's off
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-5] == LINE
-    assert line[-6].startswith("- v1.1193 (2027-01-01): ")
-    assert line[-4].startswith("- v1.1195 (2027-01-01): ")  # from v1.1195 (row RL1)
-    assert line[-3].startswith("- v1.1196 (2027-01-01): ")  # from v1.1196 (row WFSTEP1)
-    assert line[-2].startswith("- v1.1197 (2027-01-01): ")  # from v1.1197 (row PROMEX1)
-    assert line[-1].startswith("- v1.1198 (2027-01-02): ")  # from v1.1198 (row PROMCOMB1)
+    assert line[-6] == LINE
+    assert line[-7].startswith("- v1.1193 (2027-01-01): ")
+    assert line[-5].startswith("- v1.1195 (2027-01-01): ")  # from v1.1195 (row RL1)
+    assert line[-4].startswith("- v1.1196 (2027-01-01): ")  # from v1.1196 (row WFSTEP1)
+    assert line[-3].startswith("- v1.1197 (2027-01-01): ")  # from v1.1197 (row PROMEX1)
+    assert line[-2].startswith("- v1.1198 (2027-01-02): ")  # from v1.1198 (row PROMCOMB1)
+    assert line[-1].startswith("- v1.1199 (2027-01-02): ")  # from v1.1199 (row RL2)
     assert sum(x.startswith("- v1.1194 ") for x in line) == 1
     assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
     status = _lines()[2]
-    assert status.startswith("Status: v1.1198, 2027-01-02 (v1.1198, ")  # the newest version leads (each version moves this pin)
-    assert status.endswith("(row RL1); " + CLAUSE + END)  # from v1.1198 (row PROMCOMB1), the line's last
-    assert status.endswith("(row EXCL2)" + END) and "(row PROV1)" not in status and "; v1.1189, " not in status  # from v1.1198 (row PROMCOMB1)
+    assert status.startswith("Status: v1.1199, 2027-01-02 (v1.1199, ")  # the newest version leads (each version moves this pin)
+    assert "(row RL1); v1.1194, " not in status and CLAUSE not in status  # from v1.1199 (row RL2), whose clause pushed v1.1194's off
+    assert status.endswith("(row RL1)" + END) and "(row PROV1)" not in status and "; v1.1189, " not in status  # from v1.1199 (row RL2)
     assert "; v1.1190, " not in status and "(row IDX1)" not in status  # from v1.1195 (row RL1)
     assert "; v1.1191, " not in status and "(row IDX2)" not in status  # from v1.1196 (row WFSTEP1)
     assert "; v1.1192, " not in status and "(row IDX3)" not in status  # from v1.1197 (row PROMEX1)
     assert "; v1.1193, " not in status and "(row REG2)" not in status  # from v1.1198 (row PROMCOMB1)
+    assert "; v1.1194, " not in status and "(row EXCL2)" not in status  # from v1.1199 (row RL2)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000

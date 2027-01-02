@@ -144,7 +144,8 @@ def test_without_v1_875_returns_a_text_without_the_words_as_it_is():
 
 
 def test_design_4_6_v1_873_restates_its_readme_pointer_and_takes_review_iter_786_nits_1_and_2():
-    b46 = _four6()[-11]  # from v1.1195 (row RL1), whose block of ten lines follows it and ends 4.6
+    b46 = _four6()[-21]  # from v1.1195 (row RL1), whose block of ten lines follows it, and v1.1199 (row RL2), whose
+    # block of ten lines follows that and ends 4.6
     assert b46.startswith("  - v1.873 a limiter of the caller's own (row BUDGET7, part BUDGET7a; 7 v1.873): ")
     assert "README's Limitations line is row BUDGET7b's." not in b46
     assert b46.endswith("README's paragraph on rate limits and its Limitations line name a limiter of the caller's "
@@ -226,7 +227,7 @@ def test_the_changelog_holds_v1_875_and_the_status_line_no_longer_does():
     # named test_the_changelog_ends_with_v1_875_and_the_status_line_leads_with_it until v1.876 (row DEADLINE1a),
     # whose line follows it and whose clause leads
     changelog = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    last = changelog[-324]
+    last = changelog[-325]
     assert last.startswith("- v1.875 (2026-12-09): spec, docs and tests (4.6, 5.2, row BUDGET7b, review iter-786 nits "
                            "1 and 2). README's paragraph on rate limits says a limit shared by many processes needs a "
                            "gateway, the provider's own, or a limiter of your own over a store they share")
@@ -234,11 +235,11 @@ def test_the_changelog_holds_v1_875_and_the_status_line_no_longer_does():
     assert last.endswith("; no package module, README transcript or evidence file changes.")
     assert "bytes" not in last and last.isascii() and len(last.encode("utf-8")) <= 600
     assert sum(line.startswith("- v1.875 ") for line in changelog) == 1
-    assert changelog[-325].startswith("- v1.874 (2026-12-09): ")
+    assert changelog[-326].startswith("- v1.874 (2026-12-09): ")
     status = next(line for line in DESIGN.read_text(encoding="utf-8").splitlines() if line.startswith("Status: "))
-    assert status.startswith("Status: v1.1198, 2027-01-02 (v1.1198, ")
+    assert status.startswith("Status: v1.1199, 2027-01-02 (v1.1199, ")
     assert "; v1.875, " not in status and "(row BUDGET7b)" not in status  # from v1.880 (row REDACT1)
     assert status.count("; v1.") == 4 and status.isascii() and "; v1.870, " not in status
     assert "; v1.871, " not in status  # from v1.876 (row DEADLINE1a)
-    assert status.endswith("model it named was routed and called (row EXCL2); earlier versions are in "
+    assert status.endswith("model's `rpm_limit` and `tpm_limit` held no call (row RL1); earlier versions are in "
                            "CHANGELOG.md)")

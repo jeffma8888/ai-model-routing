@@ -157,17 +157,19 @@ def test_from_registry_builds_as_before():
 # --- not in this version: the methods keep their checks ------------------------------------------------------
 
 @pytest.mark.parametrize("model", ["fiction/cheap ", " fiction/cheap"])
-def test_reserve_reserve_all_close_and_counts_take_a_padded_model_as_given(model):
+def test_reserve_reserve_all_close_and_counts_refuse_a_padded_model_from_v1_1199(model):
+    # named test_reserve_reserve_all_close_and_counts_take_a_padded_model_as_given until v1.1199 (row RL2),
+    # which refuses it in each of the four (4.6 v1.1199)
+    words = "model must be a str with no white space at either end, got " + repr(model)
     rl = _limiter({CHEAP: {"rpm_limit": 1}})
-    rl.reserve(model, 10)
-    rl.reserve(model, 10)
-    rl.reserve_all([(model, 10), (model, 10)])
+    assert _refused(lambda: rl.reserve(model, 10)) == words
+    assert _refused(lambda: rl.reserve_all([(model, 10), (model, 10)])) == words
     assert rl.counts(CHEAP) == ZERO
-    assert _refused(lambda: rl.counts(model)) == "no limits for model " + repr(model)
+    assert _refused(lambda: rl.counts(model)) == words
     rl = _limiter({CHEAP: {"rpm_limit": 5}})
-    rl.close(model, 30)
+    assert _refused(lambda: rl.close(model, 30)) == words
     rl.reserve(CHEAP, 10)
-    assert rl.counts(CHEAP)["requests"] == 1
+    assert rl.counts(CHEAP)["requests"] == 1 and rl._closed == {}
 
 
 # --- the code ----------------------------------------------------------------------------------------------
@@ -215,10 +217,12 @@ def _block():
     return lines, at, end
 
 
-def test_the_block_ends_4_6_after_v1_873s():
+def test_the_block_follows_v1_873s_and_v1_1199_s_follows_it():
+    # named test_the_block_ends_4_6_after_v1_873s until v1.1199 (row RL2), whose block follows it and ends 4.6
     lines, at, end = _block()
     assert lines[at - 1].startswith("  - v1.873 a limiter of the caller's own (row BUDGET7, part BUDGET7a; 7 v1.873): ")
-    assert lines[end] == "" and lines[end + 1].startswith("### 4.7 ")
+    assert lines[end].startswith("- v1.1199 a `RateLimiter` method's `model` with no white space at either end (row RL2, ")
+    assert lines[end + 10] == "" and lines[end + 11].startswith("### 4.7 ")  # from v1.1199 (row RL2), its ten lines
     head = max(i for i in range(at) if lines[i].startswith("### "))
     assert lines[head].startswith("### 4.6 ")
     assert [x.split(":", 1)[0] for x in lines[at + 1:end]] == [
@@ -296,22 +300,26 @@ CLAUSE = ("v1.1195, spec, code and tests: a `RateLimiter`'s `limits` key with wh
           "in, so its model's `rpm_limit` and `tpm_limit` held no call (row RL1)")
 
 
-def test_the_changelog_holds_v1_1195_and_its_clause_comes_second_in_the_status_line():
+def test_the_changelog_holds_v1_1195_and_its_clause_ends_the_status_line():
     # named test_the_changelog_ends_with_v1_1195_and_the_status_line_leads_with_it until v1.1196 (row WFSTEP1),
-    # whose line follows it and whose clause leads
+    # whose line follows it and whose clause leads, and
+    # test_the_changelog_holds_v1_1195_and_its_clause_comes_second_in_the_status_line until v1.1199 (row RL2),
+    # whose clause made v1.1195's the line's last
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-4] == LINE
-    assert line[-5].startswith("- v1.1194 (2027-01-01): ")
-    assert line[-3].startswith("- v1.1196 (2027-01-01): ")  # from v1.1196 (row WFSTEP1)
-    assert line[-2].startswith("- v1.1197 (2027-01-01): ")  # from v1.1197 (row PROMEX1)
-    assert line[-1].startswith("- v1.1198 (2027-01-02): ")  # from v1.1198 (row PROMCOMB1)
+    assert line[-5] == LINE
+    assert line[-6].startswith("- v1.1194 (2027-01-01): ")
+    assert line[-4].startswith("- v1.1196 (2027-01-01): ")  # from v1.1196 (row WFSTEP1)
+    assert line[-3].startswith("- v1.1197 (2027-01-01): ")  # from v1.1197 (row PROMEX1)
+    assert line[-2].startswith("- v1.1198 (2027-01-02): ")  # from v1.1198 (row PROMCOMB1)
+    assert line[-1].startswith("- v1.1199 (2027-01-02): ")  # from v1.1199 (row RL2)
     assert sum(x.startswith("- v1.1195 ") for x in line) == 1
     assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
     status = _lines()[2]
-    assert status.startswith("Status: v1.1198, 2027-01-02 (v1.1198, ")  # the newest version leads (each version moves this pin)
-    assert status.count("(row WFSTEP1); " + CLAUSE + "; v1.1194, spec, code and tests: ") == 1  # from v1.1196 (row WFSTEP1)
-    assert status.endswith("(row EXCL2)" + END) and "(row IDX1)" not in status and "; v1.1190, " not in status  # from v1.1198 (row PROMCOMB1)
+    assert status.startswith("Status: v1.1199, 2027-01-02 (v1.1199, ")  # the newest version leads (each version moves this pin)
+    assert status.endswith("(row WFSTEP1); " + CLAUSE + END)  # from v1.1199 (row RL2), the line's last
+    assert status.endswith("(row RL1)" + END) and "(row IDX1)" not in status and "; v1.1190, " not in status  # from v1.1199 (row RL2)
     assert "; v1.1191, " not in status and "(row IDX2)" not in status  # from v1.1196 (row WFSTEP1)
     assert "; v1.1192, " not in status and "(row IDX3)" not in status  # from v1.1197 (row PROMEX1)
     assert "; v1.1193, " not in status and "(row REG2)" not in status  # from v1.1198 (row PROMCOMB1)
+    assert "; v1.1194, " not in status and "(row EXCL2)" not in status  # from v1.1199 (row RL2)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000
