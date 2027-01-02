@@ -289,7 +289,7 @@ def test_the_restated_clauses_are_marked():
     assert DESIGN.read_text(encoding="utf-8").count(MARK) == 3  # the two clauses and the block's Restated item
 
 
-LINE = ("- v1.1197 (2027-01-01): spec, code and tests (10, row PROMEX1, review iter-1197 step (b)). `promote "
+LINE = ("- v1.1197 (2027-01-01): spec, code and tests (10, row PROMEX1, review iter-1197). `promote "
         "--workflow` reads its `--exclude` IDs by `_exclusions`, so an empty one or one with white space at either "
         "end is refused on one `error:` line, exit 2, in the words `select-workflow` gives it, where it was taken as "
         "given and excluded no step route that stats holds; no ID is looked up in the registry, as at v1.755.")
