@@ -160,19 +160,22 @@ def test_an_id_of_the_form_naming_no_step_route_is_taken_with_the_bytes_of_the_r
         assert run(capsys, base(demo) + extra + ["--exclude", item]) == run(capsys, base(demo) + extra)
 
 
-def test_a_padded_challenger_route_named_by_a_padded_id_is_refused_by_the_id_first(demo, capsys):
+def test_a_padded_challenger_route_is_refused_before_a_padded_id_from_v1_1198(demo, capsys):
+    # named test_a_padded_challenger_route_named_by_a_padded_id_is_refused_by_the_id_first until v1.1198
+    # (row PROMCOMB1), whose check on the route runs before any file is read, so before this one
     argv = base(demo, challenger=PAD_CHALLENGER)
-    unknown = (3, "", "error: challenger demo_extract=demo/birch-nano , demo_verify=demo/atlas-mid is not admitted "
-                      "on workflow demo_review: generator_unknown\n")
-    assert run(capsys, argv) == unknown  # at v1.1196 `--exclude "demo/birch-nano "` gave excluded_model, exit 3
-    assert run(capsys, argv + ["--exclude", NANO + " "]) == refused([NANO + " "], NANO + " ")
-    assert run(capsys, argv + ["--exclude", NANO]) == unknown  # an ID of the form names no padded route
+    route = (2, "", "error: --challenger route 'demo/birch-nano ' of step 'demo_extract' has white space at either end\n")  # from v1.1198 (row PROMCOMB1)
+    assert run(capsys, argv) == route  # at v1.1197 generator_unknown, exit 3
+    assert run(capsys, argv + ["--exclude", NANO + " "]) == route  # at v1.1197 the ID's line, exit 2
+    assert run(capsys, argv + ["--exclude", NANO]) == route  # at v1.1197 generator_unknown, exit 3
 
 
-def test_not_in_this_version_a_padded_current_route_still_ends_on_its_missing_run_line(demo, capsys):
+def test_a_padded_current_route_is_refused_naming_it_from_v1_1198(demo, capsys):
+    # named test_not_in_this_version_a_padded_current_route_still_ends_on_its_missing_run_line until v1.1198
+    # (row PROMCOMB1), which refuses the route; at v1.1197 it exited 2 on `the current combination
+    # [('demo_extract', 'demo/atlas-mid '), ('demo_verify', 'demo/atlas-mid')] has no run line of workflow 'demo_review'`
     assert run(capsys, base(demo, current=PAD_CURRENT)) == (
-        2, "", "error: the current combination [('demo_extract', 'demo/atlas-mid '), ('demo_verify', "
-               "'demo/atlas-mid')] has no run line of workflow 'demo_review'\n")
+        2, "", "error: --current route 'demo/atlas-mid ' of step 'demo_extract' has white space at either end\n")
 
 
 def test_the_task_form_still_ends_on_a_padded_id_as_an_unknown_model(demo, capsys):
@@ -234,7 +237,7 @@ def _block():
 def test_the_block_ends_10_after_v1_1071s():
     lines, at, end = _block()
     assert lines[at - 1].startswith("  - v1.1071 code and tests: ")
-    assert lines[end] == "" and lines[end + 1] == "## 11. Demo (`demo.py`)"
+    assert lines[end].startswith("- v1.1198 `promote --workflow`'s `--current` and `--challenger` step routes ")  # from v1.1198 (row PROMCOMB1), whose block follows v1.1197's
     head = max(i for i in range(at) if lines[i].startswith("## "))
     assert lines[head].startswith("## 10. CLI (`model-routing`, ")
     assert [x.split(":", 1)[0] for x in lines[at + 1:end]] == [
@@ -298,13 +301,18 @@ CLAUSE = ("v1.1197, spec, code and tests: `promote --workflow` refuses an empty 
           "excluded no step route that stats holds (row PROMEX1)")  # review iter-1201 should-fix 1
 
 
-def test_the_changelog_ends_with_v1_1197_and_the_status_line_leads_with_it():
+def test_the_changelog_holds_v1_1197_and_its_clause_comes_second_in_the_status_line():
+    # named test_the_changelog_ends_with_v1_1197_and_the_status_line_leads_with_it until v1.1198 (row PROMCOMB1),
+    # whose line follows it and whose clause leads
     line = CHANGELOG.read_text(encoding="utf-8").rstrip("\n").split("\n")
-    assert line[-1] == LINE
-    assert line[-2].startswith("- v1.1196 (2027-01-01): ")
+    assert line[-2] == LINE
+    assert line[-3].startswith("- v1.1196 (2027-01-01): ")
+    assert line[-1].startswith("- v1.1198 (2027-01-02): ")  # from v1.1198 (row PROMCOMB1)
     assert sum(x.startswith("- v1.1197 ") for x in line) == 1
     assert _no_dash(LINE) and len(LINE.encode("utf-8")) <= 600 and " bytes" not in LINE
     status = _lines()[2]
-    assert status.startswith("Status: v1.1197, 2027-01-01 (" + CLAUSE + "; v1.1196, spec, code and tests: ")
-    assert status.endswith("(row REG2)" + END) and "(row IDX3)" not in status and "; v1.1192, " not in status
+    assert status.startswith("Status: v1.1198, 2027-01-02 (v1.1198, ")  # the newest version leads (each version moves this pin)
+    assert status.count("(row PROMCOMB1); " + CLAUSE + "; v1.1196, spec, code and tests: ") == 1  # from v1.1198 (row PROMCOMB1)
+    assert status.endswith("(row EXCL2)" + END) and "(row IDX3)" not in status and "; v1.1192, " not in status  # from v1.1198 (row PROMCOMB1)
+    assert "; v1.1193, " not in status and "(row REG2)" not in status  # from v1.1198 (row PROMCOMB1)
     assert status.count("; v1.") == 4 and _no_dash(status) and len(status.encode("utf-8")) <= 6000
