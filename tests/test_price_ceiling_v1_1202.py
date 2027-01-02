@@ -118,6 +118,41 @@ def test_a_row_with_two_prices_above_is_named_by_the_first(tmp_path):
     assert _refused(_write(tmp_path, [row])).endswith(": " + _words("price_tiers[0].price_out", "3000000.0"))
 
 
+def _get(row, name):
+    if name.startswith("price_tiers[0]."):
+        return row["price_tiers"][0][name.split(".", 1)[1]]
+    return row[name]
+
+
+ORDER = [(ROW_A, MODEL_PRICES),
+         (ROW_B, ["price_in", "price_out", "batch_price_in", "batch_price_out"]
+          + [f"price_tiers[0].{name}" for name in TIER_PRICES])]
+
+
+@pytest.mark.parametrize("base,names", ORDER, ids=["cache_and_batch_row", "tiered_row"])
+def test_the_prices_are_read_in_the_rules_order(tmp_path, base, names):
+    # review iter-1206 should-fix 2: every price of the row above the ceiling, then each named one put back in turn
+    row = base
+    for index, name in enumerate(names):
+        row = _row(row, name, 2e6 + index)
+    for index, name in enumerate(names):
+        assert _refused(_write(tmp_path, [row])).endswith(": " + _words(name, repr(2e6 + index)))
+        row = _row(row, name, _get(base, name))
+    assert len(Registry.load(_write(tmp_path, [row])).models) == 1
+
+
+def test_a_second_tier_is_named_by_its_index_and_two_tiers_by_the_first(tmp_path):
+    # review iter-1206 should-fix 1
+    row = json.loads(json.dumps(ROW_B))
+    row["price_tiers"].append({"above_input_tokens": 10_000, "price_in": 3.0, "price_out": 6.0,
+                               "batch_price_in": 1.5, "batch_price_out": 3.0})
+    assert len(Registry.load(_write(tmp_path, [row])).get("t/b").price_tiers) == 2
+    row["price_tiers"][1]["price_in"] = 1e308
+    assert _refused(_write(tmp_path, [row])).endswith(": " + _words("price_tiers[1].price_in", "1e+308"))
+    row["price_tiers"][0]["batch_price_out"] = 5e6
+    assert _refused(_write(tmp_path, [row])).endswith(": " + _words("price_tiers[0].batch_price_out", "5000000.0"))
+
+
 def test_a_nan_and_a_negative_price_keep_their_words(tmp_path):
     assert _refused(_write(tmp_path, [_row(ROW_A, "price_in", -1)])).endswith(
         ": price_in must be a finite number >= 0, got -1")
@@ -145,6 +180,9 @@ def test_a_self_hosted_rows_derived_price_above_the_ceiling_is_refused(tmp_path)
     assert _refused(_write(tmp_path, [SELF_HOSTED])).endswith(": " + _words("price_in", "5000000.0"))
     row = dict(SELF_HOSTED, tokens_per_hour_in=1_000)
     assert Registry.load(_write(tmp_path, [row])).get("t/s").price_in == 500_000.0
+    # review iter-1206 nit 2: the derived price_out, half the hour over 100 output tokens an hour
+    row = dict(SELF_HOSTED, tokens_per_hour_in=100_000_000, tokens_per_hour_out=100)
+    assert _refused(_write(tmp_path, [row])).endswith(": " + _words("price_out", "5000000.0"))
 
 
 def test_model_and_price_tier_built_in_code_still_take_a_price_above_the_ceiling():
@@ -222,6 +260,8 @@ def test_the_code_checks_the_ceiling_once_the_model_is_built_and_before_the_at_c
     call = "_check_price_ceiling(base)  # DESIGN 4.1 v1.1202: once built, so each price's form check comes first"
     assert source.count(call) == 1
     assert source.index("base = Model(") < source.index(call) < source.index('if "@" in base.id:')
+    check = inspect.getsource(registry_module._check_price_ceiling)
+    assert check.count('must be at most {_PRICE_CEILING} USD per 1M tokens, got {_shown(value)}') == 1  # nit 3
     doc = " ".join(registry_module._check_price_ceiling.__doc__.split())
     assert doc == ("Refuse a loaded row's model with a price above ``_PRICE_CEILING``, naming the first "
                    "(DESIGN 4.1 v1.1202).")
@@ -269,10 +309,10 @@ def test_the_block_states_the_probe_the_bound_and_the_words_the_code_gives():
                   "`10000.000100`",
                   "`anthropic/claude-opus-5.5`'s `price_out` at `1e308` loaded, that model's `cost(11001, 1000)` `inf`",
                   "1000000 itself is taken.", "is at most `2**54` USD, about `1.8e16`",
-                  "over 13,000 times the highest price the bundled models.json holds (75, a `price_out`)",
+                  "over 13,000 times the highest price the bundled models.json holds (75, a tier's `price_out`)",
                   "`<name> must be at most 1000000 USD per 1M tokens, got <value>`",
                   "a tier's price named `price_tiers[<index>].<name>`", "keeps its 93 names",
-                  "`select`'s `prompt_tokens` (5.2), an `int >= 0` with no ceiling, is held to no `2**53`"):
+                  "`select`'s `prompt_tokens` (5.2 v1.507) enters no price"):  # review iter-1206 should-fix 3
         assert words in text, words
     assert 75 * 13_000 < CEILING and 2 ** 53 * CEILING * 2 / 1_000_000 == 2 ** 54 and 1.7e16 < 2 ** 54 < 1.9e16
 

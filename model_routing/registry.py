@@ -635,7 +635,7 @@ def _check_price_ceiling(model: "Model") -> None:
                for index, tier in enumerate(model.price_tiers) for name in _TIER_PRICES]
     for name, value in prices:
         if value is not None and value > _PRICE_CEILING:
-            raise ValueError(f"{name} must be at most 1000000 USD per 1M tokens, got {_shown(value)}")
+            raise ValueError(f"{name} must be at most {_PRICE_CEILING} USD per 1M tokens, got {_shown(value)}")
 
 
 def _load_prices(row) -> Tuple[str, float, float]:
