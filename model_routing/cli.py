@@ -2243,8 +2243,8 @@ def _promote_workflow(args) -> int:
     rows = load_records(args.results)
     registry = Registry.load(str(DATA_DIR / "models.json") if args.registry is None else args.registry)  # v1.749
     policy = _load_policy(args.policy)  # v1.755: select's reader, after the registry, as select-workflow reads it
-    excluded = set(_exclusions(tuple(args.exclude or ())))  # DESIGN 10 v1.1197: select-workflow's check
     router = Router(registry, tasks, stats)
+    excluded = set(_exclusions(tuple(args.exclude or ())))  # DESIGN 10 v1.1197: select-workflow's check, after its router
     # v1.755: the screen, given a policy or an exclusion, then v1.749's rule, both whatever the challenger's runs;
     # {} as select-workflow passes (4.8 v1.739 and v1.747)
     screened = router._screen_rule(challenger, policy, excluded, {}) \

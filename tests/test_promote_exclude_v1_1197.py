@@ -1,7 +1,7 @@
 """DESIGN 10 v1.1197 (row PROMEX1, review iter-1197 step (b); 10 v1.755 and v1.760, 5.2 v1.1091 and v1.1194, 4.8
 v1.1196): ``promote --workflow`` reads its ``--exclude`` IDs by ``_exclusions``, so an empty one or one with white
 space at either end is refused on one ``error:`` line, exit 2, in the words ``select-workflow`` gives it, where to
-v1.1196 it was taken as given and excluded no step route. No ID is looked up in the registry, as at v1.755.
+v1.1196 it was taken as given and excluded no step route that stats holds. No ID is looked up in the registry, as at v1.755.
 The demo's run lines, items, stats file and a workflows file whose ``demo_verify`` checks ``demo_extract`` are built as
 tests/test_promote_workflow_policy.py builds them. Committed ahead of the code (v1.1197 red commit).
 """
@@ -111,6 +111,22 @@ def test_the_first_bad_id_in_order_is_named_beside_an_id_of_the_form(demo, capsy
     assert run(capsys, base(demo) + ["--exclude", NANO, "--exclude", "", "x "]) == \
         refused([NANO, "", "x "], "", padded=False)  # each --exclude adds its IDs, the first bad one named
     assert run(capsys, base(demo) + ["--exclude", "a ", "--exclude", ""]) == refused(["a ", ""], "a ")
+    assert run(capsys, base(demo) + ["--exclude", "x ", "x "]) == refused(["x ", "x "], "x ")  # review iter-1201
+    assert run(capsys, chooser(demo) + ["--exclude", "x ", "x "]) == refused(["x ", "x "], "x ")  # nit 3
+
+
+def test_a_tasks_file_the_router_refuses_keeps_its_line_as_on_select_workflow(demo, capsys, tmp_path):
+    # review iter-1201 must-fix 1: the check comes after the router's build (5.2 v1.1082, 4.2 v1.1123)
+    raw = json.loads((demo / "workflow-tasks.json").read_text(encoding="utf-8"))
+    first = raw["tasks"][0]
+    first.update(shadow_rate=0.1, shadow_route="vendor/none")
+    (tmp_path / "shadow-tasks.json").write_text(json.dumps(raw), encoding="utf-8")
+    line = f"error: task {first['name']!r}: shadow_route 'vendor/none' is not a registry model\n"
+    for argv in (base(demo), chooser(demo)):
+        at = argv.index("--tasks") + 1
+        argv = argv[:at] + [str(tmp_path / "shadow-tasks.json")] + argv[at + 1:]
+        assert run(capsys, argv) == (2, "", line)
+        assert run(capsys, argv + ["--exclude", NANO + " "]) == (2, "", line)
 
 
 def test_a_bad_option_or_file_before_the_check_keeps_its_line(demo, capsys):
@@ -178,7 +194,8 @@ def test_the_workflow_form_reads_its_ids_by_exclusions_after_the_policy_and_befo
     assert cli._exclusions is router_module._exclusions
     source = inspect.getsource(cli._promote_workflow)
     read = source.index("    excluded = set(_exclusions(tuple(args.exclude or ())))")
-    assert source.index("    policy = _load_policy(args.policy)") < read < source.index("    router = Router(")
+    assert source.index("    policy = _load_policy(args.policy)") < source.index("    router = Router(") < read \
+        < source.index("    screened = ")  # review iter-1201 must-fix 1: after the router, as select-workflow
     assert source.count("args.exclude") == 1 and "set(args.exclude" not in source
 
 
@@ -236,6 +253,9 @@ def test_the_block_states_the_probe_and_the_words_the_code_gives(demo, capsys):
     empty = ("`error: exclude_models must be an iterable of non-empty strings, not a str or bytes, got ('',), which "
              "holds ''`")
     for words in ("to v1.1196 the workflow form read its `--exclude` IDs as `set(args.exclude or ())`",
+                  "excluded no step route that stats holds, where", "a tasks file whose task has a `shadow_rate` "
+                  "above 0 and a `shadow_route` the registry lacks still gets the router's `shadow_route` line",
+                  "since RESULTS holds no run line with that route",
                   "(repo venv, 3.10.20)", "`--exclude demo/birch-nano` refused the challenger with `excluded_model`, "
                   "exit 3", "`--exclude \"demo/birch-nano \"`, `\" demo/birch-nano\"`, `\"demo/birch-nano\\t\"` and "
                   "`\"\"` each gave the bytes of the run without `--exclude`, exit 0",
@@ -259,7 +279,8 @@ def test_the_restated_clauses_are_marked():
     [n52] = [x for x in lines if x.startswith("  - Not in this version: stats takes a workflow combination's step "
                                               "route as given ")]
     assert ("so a padded one is taken, as every item was to v1.1193, row PROMEX1 (to v1.1196; from 10 v1.1197 it "
-            "reads them by `_exclusions`, so an empty or padded one is refused in the words above, exit 2; "
+            "reads them by `_exclusions`, so an empty or padded one is refused in v1.1091's words or the words "
+            "above, exit 2; "  # review iter-1201 nit 2
             + MARK + ");") in n52
     [n48] = [x for x in lines if x.startswith("  - Not in this version: a step or a `workflow_id` with white space "
                                               "at either end is still taken by ")]
@@ -271,10 +292,10 @@ def test_the_restated_clauses_are_marked():
 LINE = ("- v1.1197 (2027-01-01): spec, code and tests (10, row PROMEX1, review iter-1197 step (b)). `promote "
         "--workflow` reads its `--exclude` IDs by `_exclusions`, so an empty one or one with white space at either "
         "end is refused on one `error:` line, exit 2, in the words `select-workflow` gives it, where it was taken as "
-        "given and excluded no step route; no ID is looked up in the registry, as at v1.755.")
+        "given and excluded no step route that stats holds; no ID is looked up in the registry, as at v1.755.")
 CLAUSE = ("v1.1197, spec, code and tests: `promote --workflow` refuses an empty `--exclude` ID or one with white "
           "space at either end, naming it, in the words `select-workflow` gives it, where it took the ID as given and "
-          "excluded no step route (row PROMEX1)")
+          "excluded no step route that stats holds (row PROMEX1)")  # review iter-1201 should-fix 1
 
 
 def test_the_changelog_ends_with_v1_1197_and_the_status_line_leads_with_it():
