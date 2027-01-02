@@ -22,9 +22,9 @@ LEAD = "- v1.1198 `promote --workflow`'s `--current` and `--challenger` step rou
 MARK = "restated at v1.1198, row PROMCOMB1"
 ADDED_V1_1198 = 5  # the lines v1.1198's code adds to model_routing/*.py, all in cli.py
 PADS = [NANO + " ", " " + NANO, " " + NANO + " ", NANO + "\t", "\t" + NANO, NANO + "\n", "\u00a0" + NANO,
-        NANO + "\u3000"]
+        NANO + "\u3000", " ", "\t"]  # review iter-1202 nit 2: white space alone
 PAD_IDS = ["trailing", "leading", "both", "trailing-tab", "leading-tab", "trailing-newline", "leading-nbsp",
-           "trailing-ideographic"]
+           "trailing-ideographic", "space-alone", "tab-alone"]
 
 
 def padded(option, step, route):
@@ -81,6 +81,11 @@ def test_v1_745_s_form_line_is_kept_beside_a_padded_route(demo, capsys):
     assert run(capsys, base(demo, current=bad, challenger=f"demo_extract={NANO} ,demo_verify={MID}")) == \
         form("--current", bad)
     assert run(capsys, base(demo, challenger=f"demo_extract={NANO} ,")) == form("--challenger", f"demo_extract={NANO} ,")
+    padded_argv = base(demo, challenger=f"demo_extract={NANO} ,demo_verify={MID}")  # review iter-1202 nit 3
+    assert run(capsys, padded_argv + ["--slice", "s"]) == (2, "", "error: --workflow pairs whole runs, so it takes no --slice\n")
+    at = padded_argv.index("--results")
+    assert run(capsys, padded_argv[:at] + padded_argv[at + 2:]) == (
+        2, "", "error: --workflow needs --workflows FILE, --results RESULTS and --current STEP=ROUTE,...\n")
 
 
 def test_a_padded_route_is_named_before_any_file_and_before_the_exclude_check(demo, capsys):
@@ -118,6 +123,8 @@ def test_not_in_this_version_a_padded_step_ends_on_v1_745_s_combination_line(dem
     assert run(capsys, base(demo, challenger=f"demo_extract ={NANO},demo_verify={MID}")) == (
         2, "", "error: challenger must name each step of workflow 'demo_review' once, in its order ['demo_extract', "
                "'demo_verify'], got (('demo_extract ', 'demo/birch-nano'), ('demo_verify', 'demo/atlas-mid'))\n")
+    assert run(capsys, base(demo, challenger=f"demo_extract ={NANO} ,demo_verify={MID}")) == \
+        padded("--challenger", "demo_extract ", NANO + " ")  # review iter-1202 nit 1: the route's line first
 
 
 def test_a_refused_run_writes_no_file(demo, capsys):
@@ -197,9 +204,10 @@ def test_the_block_states_the_probe_and_the_words_the_code_gives(demo, capsys):
                   "`demo/ birch-nano`", "so the check runs after M and A and before any file is read",
                   "still gets the `--challenger` form line", "whose line named the ID at v1.1197, names the route",
                   "`--challenger \"demo_extract =demo/birch-nano,demo_verify=demo/atlas-mid\"` exited 2",
-                  "four refusals change their line", "with both options padded, the `--challenger` route's "
+                  "every refusal a padded route reached after v1.745's form check now gets this line",
+                  "the probe shows four such changes", "with both options padded, the `--challenger` route's "
                   "`generator_unknown`, exit 3, becomes the `--current` route's line, exit 2",
-                  "keeps its 93 names", "; no row."):
+                  "keeps its 93 names", "; no row.", "of step 'demo_extract ' has white space at either end`"):
         assert words in text, words
     assert run(capsys, base(demo, challenger=f"demo_extract={NANO} ,demo_verify={MID}")) == (2, "", shown[1:-1] + "\n")
     assert run(capsys, base(demo, current=f"demo_extract={MID} ,demo_verify={MID}")) == (2, "", current[1:-1] + "\n")
@@ -215,7 +223,10 @@ def test_the_restated_clauses_are_marked():
     assert n97.endswith("neither is refused in the form's own words, row PROMCOMB1 (to v1.1197; from 10 v1.1198 each "
                         "is refused before any file is read, exit 2, naming the option, the step and the route; "
                         + MARK + ").")
-    assert DESIGN.read_text(encoding="utf-8").count(MARK) == 3  # the two clauses and the block's Restated item
+    [n97t] = [x for x in lines if x.startswith("  - Tests (tests/test_promote_exclude_v1_1197.py): ")]
+    assert ("and the Not in this version cases pinned (to v1.1197; from 10 v1.1198 the two tests of a padded route "
+            "pin its line, each renamed; " + MARK + ");") in n97t  # review iter-1202 should-fix 2
+    assert DESIGN.read_text(encoding="utf-8").count(MARK) == 4  # the three clauses and the block's Restated item
 
 
 LINE = ("- v1.1198 (2027-01-02): spec, code and tests (10, row PROMCOMB1). `promote --workflow` refuses a `--current` "
